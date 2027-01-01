@@ -2,7 +2,7 @@
 
 ## Scope and lineage
 
-[Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) describes the original single receiver. The previous versions remain available on the contributor's fork at 4250d55, 8cc2ea3 and cceed7e. V4 keeps the task ID and five-stop order. The expanded scope has no assumed maintainer approval.
+[Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) started with a single receiver and now covers the five-stop task. The previous versions remain available on the contributor's fork at 4250d55, 8cc2ea3 and cceed7e. V4 keeps the task ID and five-stop order. The expanded scope has no assumed maintainer approval.
 
 ## Loading the last case
 

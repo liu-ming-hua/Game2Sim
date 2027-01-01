@@ -4,7 +4,7 @@ Lift a free case with both palms and carry a tall load over five mountain passes
 
 ## Task
 
-- [Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) described a single-stop Death Stranding adaptation. V4 adds two-handed intake and camera-guided route choice to the five-stop order. Upstream review of this expansion is pending. [Rules and sources](RULES.md) describe what is original to the benchmark.
+- [Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) originally described a single-stop Death Stranding adaptation. The updated proposal covers five deliveries, two-handed intake and camera-guided route choice. [Rules and sources](RULES.md) describe what is original to the benchmark.
 - [liu-ming-hua](https://github.com/liu-ming-hua) chose the humanoid delivery task, supplied compute and directed the design. Codex assisted with code, experiments, documentation and rendering.
 - Five scored sub-goals require five different parcels to settle at five different receivers. The G1 scoops up the last case, walks under load, pushes the entry rail and presses each station switch with its left hand. The assisted rack transfers the top case sideways and lowers it until the pad supports it.
 
@@ -78,4 +78,4 @@ python handover.py
 
 ## Work record
 
-[Development notes](NOTES.md) include failures, design choices and the limits of the measurements. Human hours were not logged. Contributor verification of the AI-assisted work is pending. No core team engineering help. No commercial game build, real robot, articulated finger grasp or learned high-level planner was tested.
+[Development notes](NOTES.md) include failures, design choices and the limits of the measurements. Human hours were not logged. The contributor completed a manual review of the AI-assisted work. No core team engineering help. No commercial game build, real robot, articulated finger grasp or learned high-level planner was tested.
