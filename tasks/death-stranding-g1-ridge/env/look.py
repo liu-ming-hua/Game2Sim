@@ -129,7 +129,7 @@ def decorate(xml, seed):
                         ".78 .72 .54",
                         euler=hill.get("euler"),
                     )
-        if i >= 2:
+        if i not in plan["portals"]:
             continue
         heights = plan["portals"][i][1]
         for sign in (-1, 1):
@@ -347,6 +347,50 @@ class View:
     def eyes(self):
         self.renderer.update_scene(self.data, camera="eyes")
         return self.renderer.render()
+
+    def depth(self):
+        self.renderer.enable_depth_rendering()
+        try:
+            return self.renderer.render()
+        finally:
+            self.renderer.disable_depth_rendering()
+
+    def slopes(self, depth):
+        """Local grade estimates from head depth and an IMU gravity reference."""
+        import numpy as np
+
+        rows, cols = depth.shape
+        f = 0.5 * rows / np.tan(np.deg2rad(self.model.cam_fovy[0] / 2))
+        y, x = np.mgrid[:rows:2, :cols:2]
+        z = depth[::2, ::2]
+        cloud = np.stack(
+            ((x + 0.5 - cols / 2) * z / f, (rows / 2 - y - 0.5) * z / f, -z), axis=-1
+        )
+        up = self.data.cam_xmat[0].reshape(3, 3)[2]
+        right = np.cross([0, 0, -1], up)
+        right /= np.linalg.norm(right)
+        forward = np.cross(up, right)
+        height = cloud @ up
+        distance = cloud @ forward
+        side = cloud @ right
+        values = []
+        for offset in (-1.16, 0.0, 1.16):
+            mask = (
+                (distance > 3.6)
+                & (distance < 4.65)
+                & (height < -0.64)
+                & (height > -1.65)
+                & (abs(side - offset) < 0.32)
+            )
+            if mask.sum() < 12 or np.ptp(distance[mask]) < 0.48:
+                values.append(None)
+            else:
+                matrix = np.column_stack(
+                    (distance[mask], side[mask], np.ones(mask.sum()))
+                )
+                grade = np.linalg.lstsq(matrix, height[mask], rcond=None)[0][0]
+                values.append(round(float(np.degrees(np.arctan(grade))), 1))
+        return values
 
     def close(self):
         self.renderer.close()

@@ -1,7 +1,7 @@
 {
   "id": "death-stranding-g1-ridge",
   "game": "Death Stranding",
-  "part": "Route a changing load over five ridges and unload one parcel at each station",
+  "part": "Protect a suspended load over five alpine passes and lower one parcel onto each receiver",
   "ability": "Careful handling",
   "robot": {"base": "humanoid", "hand": "fixed rubber palms", "robots": 1},
   "simulator": "MuJoCo 3.5.0",

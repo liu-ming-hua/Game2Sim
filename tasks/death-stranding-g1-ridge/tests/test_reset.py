@@ -43,7 +43,7 @@ class Physics(unittest.TestCase):
 
         p.cross(choose(p.board, p.height, False))
         self.assertTrue(t.gate)
-        self.assertFalse(any(t.game.damage) or p.done)
+        self.assertFalse(any(t.game.strikes) or p.done)
         self.assertGreater(t.d.qpos[0], 5.0)
         p.dock()
         self.assertFalse(p.collect())
@@ -52,4 +52,11 @@ class Physics(unittest.TestCase):
         self.assertTrue(p.collect())
         self.assertEqual(t.d.eq_active.tolist(), [1, 1, 1, 1, 0])
         self.assertEqual(t.game.score, 1)
-        self.assertLess(t.d.body("case4").xpos[2], 0.17)
+        self.assertAlmostEqual(t.d.body("case4").xpos[2], 0.585, places=2)
+        events = [x["event"] for x in t.game.events]
+        self.assertLess(events.index("authorized"), events.index("touchdown"))
+        self.assertLess(events.index("landing"), events.index("delivered"))
+        self.assertTrue(any(t.game.vibration))
+        self.assertLess(t.game.handling[4], 1.0)
+        self.assertGreater(t.sway, 0.0)
+        self.assertGreater(t.work, 0.0)

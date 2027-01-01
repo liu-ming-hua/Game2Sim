@@ -60,3 +60,21 @@ class Order(unittest.TestCase):
         board = [(1.9, 30), (1.36, 5), (1.72, 6)]
         self.assertEqual(choose(board, 1.55, False), 2)
         self.assertEqual(choose(board, 1.55, True), 1)
+
+    def test_vibration_and_landing(self):
+        g = Game(["terminal"])
+        g.shake(4, 2.0)
+        self.assertAlmostEqual(g.damage[4], 0.064)
+        g.happen("dock", station=0, in_bay=True)
+        g.happen("landing", case=4, speed_m_s=1.0, impulse_ns=0.4, mass_kg=0.4)
+        self.assertAlmostEqual(g.damage[4], 0.064 + 12 * (1 - 0.075) ** 2)
+        g.happen("settled", station=0, case=4)
+        self.assertEqual(g.score, 0)
+        previous = g.damage[4]
+        g.shake(4, 100)
+        self.assertEqual(previous, g.damage[4])
+
+    def test_damage_cap(self):
+        g = Game()
+        g.happen("impact", case=3, impulse_ns=1.5)
+        self.assertEqual(g.damage[3], 100)

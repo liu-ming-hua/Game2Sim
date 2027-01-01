@@ -40,10 +40,18 @@ def layout(seed):
     banks = [0, 0] + [
         round(rng.choice([-1, 1]) * rng.uniform(0.022, 0.052), 4) for _ in range(3)
     ]
+    fourth = paths[3]
+    open_lane = fourth[1].index(min(fourth[1]))
+    late_gaps = [round(rng.uniform(1.19, 1.26), 3) for _ in range(3)]
+    late_gaps[open_lane] = round(rng.uniform(1.64, 1.8), 3)
+    ports = dict(enumerate(portals))
+    ports[3] = (fourth[0], late_gaps)
+    gravel = [[round(rng.uniform(0.009, 0.022), 4) for _ in range(4)] for _ in LANES]
     return {
-        "version": 2,
+        "version": 3,
+        "gravel": gravel,
         "paths": paths,
-        "portals": portals,
+        "portals": ports,
         "masses": masses,
         "banks": banks,
     }
@@ -56,7 +64,7 @@ def describe(seed):
         if abs(STOPS[i] - 5 - x) > 0.25:
             problems.append("short approach")
         if not any(
-            r <= 0.16 and (i >= 2 or plan["portals"][i][1][j] >= 1.6)
+            r <= 0.16 and (i not in plan["portals"] or plan["portals"][i][1][j] >= 1.6)
             for j, r in enumerate(rises)
         ):
             problems.append("no gentle full-height route")
@@ -76,20 +84,48 @@ def scene(seed):
     plan = layout(seed)
     xml = pack_xml(plan["masses"])
     world = xml.find("worldbody")
+    # The gap under the third crossing is real. Three narrow spans bridge it.
+    mid = plan["paths"][2][0]
+    for k, (left, right) in enumerate([(-6, mid - 1.31), (mid + 1.31, 57)]):
+        add(
+            world,
+            "geom",
+            name=f"road{k}",
+            type="box",
+            pos=f"{(left + right) / 2} 0 -.21",
+            size=f"{(right - left) / 2} 2.02 .21",
+            rgba=".43 .42 .34 1",
+        )
     for i, (x, rises) in enumerate(plan["paths"]):
         for j, (y, h) in enumerate(zip(LANES, rises)):
             for s in (-1, 1):
-                angle = s * atan(h / RUN)
+                span = RUN if i != 4 else RUN + s * 0.23
+                angle = s * atan(h / span)
+                width = 0.37 if i == 2 else 0.579
                 add(
                     world,
                     "geom",
                     type="box",
                     name=f"hill{i}_{j}_{s}",
-                    size=f"{RUN / 2 / cos(angle)} .579 .045",
-                    pos=f"{x + s * RUN / 2 + 0.045 * sin(angle)} {y} {h / 2 - 0.045 * cos(angle)}",
+                    size=f"{span / 2 / cos(angle)} {width} .045",
+                    pos=f"{x + s * span / 2 + 0.045 * sin(angle)} {y} {h / 2 - 0.045 * cos(angle)}",
                     euler=f"{plan['banks'][i]} {angle} 0",
                     rgba=".44 .43 .38 1",
                 )
+            if i == 1:
+                for k, rise in enumerate(plan["gravel"][j]):
+                    dx = (k - 1.5) * 0.66
+                    z = h * (1 - abs(dx) / RUN)
+                    add(
+                        world,
+                        "geom",
+                        name=f"shale{j}_{k}",
+                        type="box",
+                        pos=f"{x + dx} {y + (-1) ** k * 0.075} {z + rise - 0.033}",
+                        size=".145 .36 .033",
+                        euler=f".016 {atan(h / RUN) * (1 if dx > 0 else -1)} {(-1) ** k * 0.10}",
+                        rgba=".33 .36 .36 1",
+                    )
             if h > 0.3:
                 for k in (-1, 1):
                     add(
@@ -123,7 +159,7 @@ def scene(seed):
         mass=".18",
         rgba=".89 .31 .09 1",
     )
-    for i, (x, heights) in enumerate(plan["portals"]):
+    for i, (x, heights) in plan["portals"].items():
         for j, (y, h) in enumerate(zip(LANES, heights)):
             name = f"flap{i}_{j}"
             pivot = 2.12 + plan["paths"][i][1][j]
@@ -153,8 +189,8 @@ def scene(seed):
             "geom",
             name=f"mat{i}",
             type="box",
-            size=".70 .65 .018",
-            pos=f"{x - 1.39} 0 -.015",
+            size=".42 .343 .035",
+            pos=f"{x - 0.36} -.80 .485",
             rgba=".07 .39 .42 1",
             priority="1",
             solref=".012 1",

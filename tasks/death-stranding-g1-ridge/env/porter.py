@@ -44,7 +44,15 @@ def pack_xml(masses):
     xml = ET.parse(MODEL).getroot()
     xml.find("compiler").set("meshdir", str(MODEL.parent / "assets"))
     world = xml.find("worldbody")
-    add(world, "geom", name="ground", type="plane", size="0 0 .1", rgba=".41 .39 .33 1")
+    add(
+        world,
+        "geom",
+        name="ground",
+        type="plane",
+        size="0 0 .1",
+        pos="0 0 -1.3",
+        rgba=".20 .32 .33 1",
+    )
     motors = add(xml, "actuator")
     for joint, limit in zip(world.iter("joint"), LIMIT):
         add(motors, "motor", joint=joint.get("name"), ctrlrange=f"{-limit} {limit}")
@@ -58,6 +66,19 @@ def pack_xml(masses):
         fovy="79",
     )
     pack = add(torso, "body", name="rack", pos="-.125 0 .075")
+    # A compliant harness permits roll and pitch under dynamic loads.
+    for name, axis in (("sway", "1 0 0"), ("pitch", "0 1 0")):
+        add(
+            pack,
+            "joint",
+            name=name,
+            type="hinge",
+            axis=axis,
+            stiffness="96",
+            damping="4.6",
+            range="-.11 .11",
+            armature=".03",
+        )
     add(
         pack,
         "geom",
@@ -70,6 +91,38 @@ def pack_xml(masses):
     )
     ties = add(xml, "equality")
     for i, mass in enumerate(masses):
+        # Each level has a lateral rail and a vertical winch.
+        slider = add(pack, "body", name=f"slide{i}", pos=f"0 0 {i * 0.144}")
+        clamp = add(slider, "body", name=f"clamp{i}")
+        for carrier, axis, key, limits in [
+            (slider, "0 -1 0", "out", "-.015 .94"),
+            (clamp, "0 0 -1", "lower", "-.065 1.09"),
+        ]:
+            add(
+                carrier,
+                "inertial",
+                pos="0 0 0",
+                mass=".016",
+                diaginertia=".0001 .0001 .0001",
+            )
+            add(
+                carrier,
+                "joint",
+                name=f"{key}{i}",
+                type="slide",
+                axis=axis,
+                armature=".048",
+                damping="48",
+                range=limits,
+            )
+            add(
+                motors,
+                "position",
+                joint=f"{key}{i}",
+                kp="1800",
+                forcerange="-45 45",
+                ctrlrange=limits,
+            )
         # Each payload is a free body. Opening a tie removes only its constraint.
         case = add(world, "body", name=f"case{i}")
         add(case, "freejoint", name=f"parcel{i}")
@@ -87,9 +140,9 @@ def pack_xml(masses):
             ties,
             "weld",
             name=f"tie{i}",
-            body1="rack",
+            body1=f"clamp{i}",
             body2=f"case{i}",
-            relpose=f"-.112 0 {i * 0.144} 1 0 0 0",
+            relpose="-.112 0 0 1 0 0 0",
             torquescale=".18",
             solref=".005 1",
         )
@@ -112,13 +165,16 @@ class Walker:
         sole = np.isin(m.geom_bodyid, feet) & (m.geom_type == mj.mjtGeom.mjGEOM_CAPSULE)
         d.qpos[2] -= (d.geom_xpos[sole, 2] - m.geom_size[sole, 0]).min()
         mj.mj_forward(m, d)
-        rack = d.body("rack")
+
         for i in range(5):
+            rack = d.body(f"clamp{i}")
             pose = d.joint(f"parcel{i}").qpos
             pose[:3] = rack.xpos + rack.xmat.reshape(3, 3) @ m.eq_data[i, 3:6]
             pose[3:] = rack.xquat
         mj.mj_forward(m, d)
         self.tick = 0
+        self.balance = True
+        self.rack = m.body("rack").id
 
     def drive(self, v, hook=None, reach=0.0):
         m, d = self.m, self.d
@@ -137,10 +193,16 @@ class Walker:
         )
         self.last = self.net.run(None, {"obs": obs[None].astype(np.float32)})[0].ravel()
         target = self.home + self.scale * self.last
+        if self.balance and any(v):
+            # Correct roll and pitch from the suspended rack's up vector.
+            tilt = d.xmat[self.rack, 6:8]
+            target[13:15] += np.clip(
+                0.22 * np.array([-tilt[1], tilt[0]]), -0.045, 0.045
+            )
         if reach:
             target[15:19] += reach * (np.array([-0.52, 1.03, 0, 0.72]) - target[15:19])
         for _ in range(self.substeps):
-            d.ctrl[:] = self.kp * (target - d.qpos[7:36]) - self.kd * d.qvel[6:35]
+            d.ctrl[:29] = self.kp * (target - d.qpos[7:36]) - self.kd * d.qvel[6:35]
             mj.mj_step(m, d)
             if hook:
                 hook()

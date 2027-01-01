@@ -1,25 +1,37 @@
-"""Choose among climbable routes with the same delivery skills."""
+"""All baselines use the same gait, hand, route tracker and powered rack."""
 
 
-def choose(board, height, straight):
-    choices = []
+def choose(board, height, straight, surface=None):
+    costs = []
     for lane, (gap, grade) in enumerate(board):
         if not straight and gap < height + 0.07:
             continue
-        # Penalize high gradients. A metre of extra lateral travel costs time.
-        effort = abs(1 - lane) * 2.32 + (grade / 6) ** 2
-        choices.append((effort, lane))
-    return min(choices)[1]
+        rough = surface["rough_mm"][lane] if surface else 0
+        penalty = (grade / 6) ** 2 + (rough / 20) ** 2
+        costs.append((abs(1 - lane) * 2.32 + penalty, lane))
+    return min(costs)[1]
 
 
-def deliver(robot, straight=False, skip=False):
+def deliver(robot, *, ignore=False, skip=False, mode="adaptive", early=False):
     while not robot.done:
-        lane = choose(
-            robot.board,
-            robot.height,
-            straight,
+        s = robot.surface
+        lane = choose(robot.board, robot.height, ignore, s)
+        cruise = 0.91
+        risk = (
+            abs(s["bank_deg"]) / 3
+            + s["rough_mm"][lane] / 20
+            + int(s["width_m"] < 0.8)
+            + s["load_kg"] / 2
         )
-        robot.cross(lane)
+        speed = round(max(0.77, 0.87 - 0.05 * risk), 2)
+        if mode == "v2":
+            lane = choose(robot.board, robot.height, False)
+            speed = cruise
+        if mode == "fastest":
+            speed = cruise = 1.17
+        if mode == "no_slowdown":
+            speed = cruise
+        robot.cross(lane, speed, cruise, mode not in ("no_balance", "v2"))
         if robot.done:
             return
         robot.dock()
@@ -27,7 +39,7 @@ def deliver(robot, straight=False, skip=False):
             robot.collect()
             return
         robot.confirm()
-        if not robot.collect():
+        if not robot.collect(early):
             return
 
 
@@ -36,11 +48,31 @@ def win(robot):
 
 
 def lose(robot):
-    deliver(robot, straight=True)
+    deliver(robot, ignore=True)
 
 
 def shortcut(robot):
     deliver(robot, skip=True)
+
+
+def fastest(robot):
+    deliver(robot, mode="fastest")
+
+
+def no_slowdown(robot):
+    deliver(robot, mode="no_slowdown")
+
+
+def no_balance(robot):
+    deliver(robot, mode="no_balance")
+
+
+def v2_policy(robot):
+    deliver(robot, mode="v2")
+
+
+def early_release(robot):
+    deliver(robot, early=True)
 
 
 def nothing(robot):

@@ -14,7 +14,7 @@ from env.porter import Walker
 from env.rules import Game
 from env.scene import LANES, RUN, STOPS, layout, scene
 
-LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v2"
+LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v3"
 
 
 class Trip:
@@ -48,6 +48,16 @@ class Trip:
             for i in range(self.m.ngeom)
             if self.m.geom(i).name.startswith("flap")
         }
+        self.vel = np.stack([self.d.joint(f"parcel{i}").qvel[:3] for i in range(5)])
+        self.indices = np.array(
+            [self.m.joint(f"parcel{i}").dofadr[0] for i in range(5)]
+        )[:, None] + np.arange(3)
+        self.filtered = np.zeros((5, 3))
+        self.ignore_until = np.zeros(5)
+        self.landing = None
+        self.fall_time = None
+        self.work = self.tilt = self.peak_acc = self.sway = 0.0
+        self.torso = self.m.body("torso_link").id
         self.force = np.empty(6)
         self.renderer = None
         self.record()
@@ -75,7 +85,8 @@ class Trip:
             "damage": list(self.game.damage),
             "station": self.game.station,
             "ties": d.eq_active.tolist(),
-            "wrench": d.xfrc_applied[self.bodies].tolist(),
+            "rack_rad": d.qpos[36:38].tolist(),
+            "work_j": round(self.work, 4),
         }
         self.written = len(self.game.events)
         self.log.write(json.dumps(row, separators=(",", ":")) + "\n")
@@ -90,8 +101,22 @@ class Trip:
             return
         self.n += 1
         g.tick(self.dt)
-        if d.qpos[2] < 0.51 or d.xmat[1, 8] < 0.55:
-            g.happen("fall")
+        self.work += (
+            float(np.maximum(0, d.actuator_force * d.actuator_velocity).sum()) * self.dt
+        )
+        if self.fall_time is not None:
+            if g.seconds - self.fall_time >= 0.8:
+                for (case, obstacle), impulse in self.detector.impacts(self.dt, {}):
+                    g.happen(
+                        "impact",
+                        case=case,
+                        obstacle=obstacle,
+                        impulse_ns=round(impulse, 6),
+                    )
+                g.happen("fall")
+        elif d.qpos[2] < 0.51 or d.xmat[1, 8] < 0.55:
+            self.fall_time = g.seconds
+            g.tell("lost_balance")
         elif abs(d.qpos[1]) > 1.87:
             g.happen("off_trail")
         if g.over:
@@ -99,6 +124,7 @@ class Trip:
         i = g.station
         forces = {}
         hand = on_mat = False
+        reaction = 0.0
         pairs = d.contact.geom
         for k in np.flatnonzero(
             (pairs[:, 0] >= self.first_case) | (pairs[:, 1] >= self.first_case)
@@ -108,6 +134,15 @@ class Trip:
                 mj.mj_contactForce(m, d, k, self.force)
                 pair = (self.cases[a], self.flaps[b])
                 forces[pair] = forces.get(pair, 0.0) + float(self.force[0])
+            if (
+                self.fall_time is not None
+                and b in self.cases
+                and a < self.first_case
+                and m.geom_bodyid[a] == 0
+            ):
+                mj.mj_contactForce(m, d, k, self.force)
+                pair = (self.cases[b], m.geom(a).name)
+                forces[pair] = forces.get(pair, 0.0) + float(self.force[0])
             if b == self.rail and not self.gate:
                 self.gate = True
                 g.tell("push_gate", link=m.geom(a).name)
@@ -115,20 +150,45 @@ class Trip:
                 hand = True
             if a == self.mats[i] and self.cases.get(b) == g.parcel:
                 on_mat = True
+                mj.mj_contactForce(m, d, k, self.force)
+                reaction += float(self.force[0])
+        for case, _ in forces:
+            self.ignore_until[case] = g.seconds + 0.16
         for (case, obstacle), impulse in self.detector.impacts(self.dt, forces):
             g.happen(
                 "impact", case=case, obstacle=obstacle, impulse_ns=round(impulse, 6)
             )
-        if g.arrived and not g.released:
+        if g.arrived and not g.released and self.fall_time is None:
             travel = float(d.qpos[self.switches[i]])
             if self.detector.press(self.dt, hand, travel):
                 g.happen(
                     "press", station=i, in_bay=self.in_bay(), travel_m=round(travel, 4)
                 )
-        if g.released and not d.eq_active[g.parcel]:
+        if g.released and on_mat and self.landing is None:
+            parcel = g.parcel
+            speed = max(0.0, -float(d.cvel[self.bodies[parcel], 5]))
+            self.landing = [g.seconds, speed, 0.0]
+            d.eq_active[parcel] = 0
+            g.tell("touchdown", case=parcel, speed_m_s=round(speed, 5))
+        if self.landing is not None and self.landing[2] >= 0:
+            self.landing[2] += reaction * self.dt
+            if (
+                not on_mat
+                or d.qvel[self.indices[g.parcel, 2]] >= 0
+                or g.seconds - self.landing[0] >= 0.08
+            ):
+                g.happen(
+                    "landing",
+                    case=g.parcel,
+                    speed_m_s=round(self.landing[1], 5),
+                    impulse_ns=round(self.landing[2], 6),
+                    mass_kg=self.plan["masses"][g.parcel],
+                )
+                self.landing[2] = -1
+        if g.released and not d.eq_active[g.parcel] and self.fall_time is None:
             body = self.bodies[g.parcel]
             x, y, _z = d.xpos[body]
-            inside = abs(x - STOPS[i] + 1.39) < 0.70 and abs(y) < 0.65
+            inside = abs(x - STOPS[i] + 0.36) < 0.42 and abs(y + 0.8) < 0.343
             velocity = d.cvel[body]
             if self.detector.settled(
                 self.dt,
@@ -144,6 +204,7 @@ class Trip:
                     xyz_m=d.xpos[body].round(3).tolist(),
                 )
                 self.detector = Detector()
+                self.landing = None
         if self.n % round(0.05 / self.dt) == 0 or (
             self.log is not None and self.written < len(g.events)
         ):
@@ -157,12 +218,27 @@ class Trip:
         start = self.d.qpos[:2].copy()
         self.walker.drive(v, self.physics, reach)
         self.distance += float(np.linalg.norm(self.d.qpos[:2] - start))
+        self.tilt = max(
+            self.tilt,
+            math.degrees(math.acos(np.clip(self.d.xmat[self.torso, 8], -1, 1))),
+        )
+        self.sway = max(self.sway, math.degrees(np.linalg.norm(self.d.qpos[36:38])))
+        vel = self.d.qvel[self.indices]
+        self.filtered = 0.65 * self.filtered + 0.35 * (vel - self.vel) / 0.02
+        self.vel = vel.copy()
+        if self.fall_time is None:
+            for i, acc in enumerate(np.linalg.norm(self.filtered, axis=1)):
+                if self.d.eq_active[i] and self.game.seconds > self.ignore_until[i]:
+                    self.peak_acc = max(self.peak_acc, float(acc))
+                    if not self.game.arrived and acc > 4:
+                        self.game.shake(i, float(acc - 4) ** 2 * 0.02)
 
 
 class Tools:
     def __init__(self, trip):
         self._trip = trip
         self._crossed = False
+        self.cruise = self.speed = 0.91
 
     @property
     def done(self):
@@ -180,11 +256,26 @@ class Tools:
     def board(self):
         plan = self._trip.plan
         i = self.station
-        gaps = plan["portals"][i][1] if i < len(plan["portals"]) else [9.99] * 3
+        gaps = plan["portals"][i][1] if i in plan["portals"] else [9.99] * 3
         return tuple(
-            (round(h, 2), round(100 * r / RUN, 1))
+            (round(h, 2), round(100 * r / (RUN - 0.23 if i == 4 else RUN), 1))
             for h, r in zip(gaps, plan["paths"][i][1])
         )
+
+    @property
+    def surface(self):
+        plan = self._trip.plan
+        rough = (
+            [round(1000 * max(r)) for r in plan["gravel"]]
+            if self.station == 1
+            else [0] * 3
+        )
+        return {
+            "rough_mm": rough,
+            "bank_deg": round(math.degrees(plan["banks"][self.station]), 1),
+            "width_m": 0.74 if self.station == 2 else 1.158,
+            "load_kg": round(sum(plan["masses"][: 5 - self.station]), 3),
+        }
 
     def observe(self):
         t = self._trip
@@ -193,8 +284,13 @@ class Tools:
 
             t.renderer = View(t.seed)
         t.renderer.update(t.d.qpos, t.game.damage)
+        rgb = t.renderer.eyes()
+        depth = t.renderer.depth()
         return {
-            "rgb": t.renderer.eyes(),
+            "rgb": rgb,
+            "depth_m": depth,
+            "terrain_deg": t.renderer.slopes(depth),
+            "surface": self.surface if not self.done else {},
             "board": self.board if not self.done else (),
             "station": self.station,
             "height_m": self.height,
@@ -216,7 +312,9 @@ class Tools:
         xs, ys = zip(*path)
         while not self.done and d.qpos[0] < finish:
             x, y = d.qpos[:2]
-            vx = min(0.91, max(0.22, (STOPS[self.station] - x) * 0.9))
+            crest = t.plan["paths"][self.station][0]
+            cap = self.speed if abs(x - crest) < 2.0 else self.cruise
+            vx = min(cap, max(0.22, (STOPS[self.station] - x) * 0.9))
             vy = np.clip(1.7 * (np.interp(x + 0.56, xs, ys) - y), -0.62, 0.62)
             yaw = math.atan2(d.xmat[1, 3], d.xmat[1, 0])
             c, s = math.cos(yaw), math.sin(yaw)
@@ -224,17 +322,24 @@ class Tools:
                 action, (vx * c + vy * s, vy * c - vx * s, np.clip(-2 * yaw, -0.5, 0.5))
             )
 
-    def cross(self, lane):
+    def cross(self, lane, speed=0.91, cruise=0.91, balance=True):
         if self._crossed or lane not in range(3):
             raise ValueError("choose one lane for the next ridge")
         t = self._trip
         x = t.plan["paths"][self.station][0]
+        if not (0.4 <= speed <= 1.25 and 0.4 <= cruise <= 1.25):
+            raise ValueError("speed outside walking envelope")
+        self.speed, self.cruise = speed, cruise
+        t.walker.balance = balance
         y = LANES[lane]
         start = STOPS[self.station] - 10
         t.game.tell(
             "route",
             station=self.station,
             lane=lane,
+            speed=speed,
+            cruise=cruise,
+            balance=balance,
             load_kg=round(sum(t.plan["masses"][: 5 - self.station]), 3),
         )
         self._follow(
@@ -281,26 +386,49 @@ class Tools:
             self._reach = min(1, j / 45)
             t.move("confirm", reach=self._reach)
 
-    def collect(self):
+    def collect(self, early=False):
         t = self._trip
         g = t.game
         if self.done or not g.released:
             return False
         i = g.station
-        body = t.bodies[g.parcel]
-        t.d.eq_active[g.parcel] = 0
-        # A short powered push from the rack and its equal reaction.
-        force = np.array([-31.0, 0.0, 27.0]) * t.m.body_mass[body]
-        for k in range(105):
-            if k < 3:
-                t.d.xfrc_applied[body, :3] = force
-                t.d.xfrc_applied[t.rack, :3] = -force
-            else:
-                t.d.xfrc_applied[:] = 0
-            t.move("unload", reach=max(0.0, getattr(self, "_reach", 0.0) - k / 17))
+        parcel = g.parcel
+        body = t.bodies[parcel]
+        rail = t.d.ctrl[29 + 2 * parcel : 31 + 2 * parcel]
+        for k in range(290):
             if self.done or g.station != i:
                 break
-        t.d.xfrc_applied[:] = 0
+            if not t.d.eq_active[parcel]:
+                rail[1] = max(-0.04, rail[1] - 0.009)
+                t.move("settle")
+                continue
+            # Unload at rest. Raise the parcel clear, traverse, then lower to contact.
+            if k < 80:
+                rail[1] = max(-0.039, rail[1] - 0.002)
+            if 25 <= k < 105:
+                u = (k - 25) / 79
+                rail[0] = 0.795 * u * u * (3 - 2 * u)
+            if early and k == 110:
+                t.d.eq_active[parcel] = 0
+                t.game.tell("premature_release", case=parcel)
+                continue
+            if k >= 110:
+                height = t.d.xpos[body, 2] - 0.585
+                rail[1] += np.clip(0.084 * (height - 0.018), 0.0014, 0.01)
+            t.move(
+                "lower" if k >= 110 else "transfer",
+                reach=max(0.0, getattr(self, "_reach", 0.0) - k / 17),
+            )
+        if self.done:
+            return g.station != i
+        if g.station != i:
+            for k in range(85):
+                rail[1] = max(0, rail[1] - 0.021)
+                if rail[1] <= 0:
+                    rail[0] = max(0, rail[0] - 0.023)
+                t.move("retract")
+                if not rail.any():
+                    break
         self._crossed = False
         if g.station == i and not self.done:
             g.happen("missed_pad", xyz_m=t.d.xpos[body].round(3).tolist())
@@ -322,6 +450,8 @@ def play(policy, seed, off=(), dt=0.002, record=True):
         g = trip.game
         try:
             policy(Tools(trip))
+            while trip.fall_time is not None and not g.over:
+                trip.move("fall")
             if not g.over:
                 g.happen(
                     "unconfirmed" if g.arrived else "abandoned",
@@ -342,5 +472,13 @@ def play(policy, seed, off=(), dt=0.002, record=True):
             ),
             "start": trip.start,
             "events": g.events,
-            "notes": "ridge v2",
+            "notes": "ridge v3",
+            "metrics": {
+                "distance_m": round(trip.distance, 3),
+                "tilt_deg": round(trip.tilt, 3),
+                "sway_deg": round(trip.sway, 3),
+                "peak_filtered_m_s2": round(trip.peak_acc, 3),
+                "positive_j_m": round(trip.work / max(trip.distance, 0.01), 3),
+                "mean_damage_pct": round(sum(g.damage) / 5, 4),
+            },
         }
