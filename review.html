@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G1 · V5 溪桥样板</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101716;color:#f3f2e9;font:16px/1.6 system-ui,sans-serif;margin:auto;width:min(96vw,1440px);padding:20px 0}
+header,nav,footer,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}
+h1{font-size:clamp(19px,2vw,26px);margin:0}small,.muted{color:#adbeba;font-size:14px}
+em{color:#84e0c4;font-style:normal;letter-spacing:2px;font:600 14px monospace;margin-right:12px}
+nav{padding:14px 0}button,a{color:inherit;cursor:pointer;font:inherit}button{background:#202e2c;border:1px solid #354945;border-radius:7px;padding:6px 16px;font-size:14px}
+button:hover{background:#364944}button[aria-pressed=true]{background:#98e7ca;color:#102821}
+#photo,video{width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:10px;background:#172321}
+#photo img{width:100%;position:absolute;inset:0}#line{position:absolute;top:0;bottom:0;background:white;width:2px;box-shadow:0 1px 8px black}
+#photo b{position:absolute;background:#091414cb;border-radius:4px;top:12px;padding:3px 13px;letter-spacing:.06em;font:600 14px/1.6 monospace}
+#left{left:12px}#right{right:12px}#slider{margin:0;position:absolute;inset:0;width:100%;height:100%;cursor:ew-resize;opacity:0}
+#photo:focus-within{outline:2px solid #98e7ca}footer{padding:12px 0}.controls{gap:6px}a{color:#92e5d0;font-size:14px}
+p{margin:0;font-size:15px}#desc{max-width:72ch}video{display:block}[hidden]{display:none!important}
+@media(max-width:700px){body{padding:8px 0}nav{gap:4px}button{padding:4px 9px}}
+</style>
+<header><h1><em>RIDGE / V5</em> G1 溪桥样板</h1><small>SEED 00　·　MuJoCo / Blender Cycles</small></header>
+<nav id="nav"></nav>
+<div id="photo"><img id="new" alt="V5"><img id="old" alt="V4"><div id="line"></div><b id="left">V4</b><b id="right">V5</b>
+<input id="slider" type="range" value="36" aria-label="拖动比较 V4 和 V5"></div>
+<video id="film" preload="metadata" src="bridge-probe.mp4" controls playsinline hidden></video>
+<footer><p id="desc"></p><div class="controls"><button id="compare">对比</button><button id="full">只看 V5</button><a id="link" target="_blank" rel="noopener">打开原图 ↗</a></div></footer>
+<p class="muted">V5 为离线渲染。满载测试独立运行，正式配送到达此处时已经送出两箱。<a href="route-sensor.png">查看满载测试出发时策略使用的 RGB 图 ↗</a></p>
+<script>
+const el=id=>document.getElementById(id);
+const zh=navigator.language.startsWith("zh");
+const tabs=zh?[
+['满载对比','probe-trail-195','拖动分界线，对比同一姿态下的 V4 与 V5。','reference-trail-195'],
+['头部视角','probe-eyes-195','同一时刻的 G1 头部相机，垂直视场角 79°。','reference-eyes-195'],
+['货箱细节','probe-cargo-195','五箱满载，观察锁扣、护角、绑带和标签。'],
+['桥面侧视','probe-span-321','满载 G1 正在通过右侧缓坡。'],
+['正式回放','formal-trail-47','正式配送第 56.35 秒，三箱在架。'],
+['正式头视','formal-eyes-47','正式配送同一时刻，从 G1 的头部相机观察。'],
+['过桥视频','','满载测试连续回放，原速 25 帧每秒。']]:[
+['Loaded G1','probe-trail-195','Drag the divider to compare the same pose.','reference-trail-195'],
+['Head view','probe-eyes-195','Same camera pose and 79° vertical field of view.','reference-eyes-195'],
+['Cargo','probe-cargo-195','Five cases with latches, corner guards, straps and labels.'],
+['Bridge','probe-span-321','The G1 takes the gentlest crossing.'],
+['Scored trial','formal-trail-47','Three cases left after two deliveries at 56.35 s.'],
+['Trial head view','formal-eyes-47','G1 head view at the same instant.'],
+['Film','','Full-load probe played at 25 fps, real time.']];
+if(!zh){
+document.documentElement.lang='en';document.title='G1 · V5 crossing';
+document.querySelector('h1').lastChild.textContent=' G1 at the river';
+el('compare').textContent='Compare';el('full').textContent='V5 only';
+el('slider').setAttribute('aria-label','Compare V4 and V5');
+const note=document.querySelector('p.muted');
+note.firstChild.textContent='V5 is an offline render. The five-case probe is separate from the scored trial. ';
+note.lastElementChild.textContent='Original RGB sensor sample ↗';
+}
+function slide(v){el('old').style.clipPath='inset(0 '+(100-v)+'% 0 0)';el('line').style.left=v+'%';el('line').hidden=v==0||v==100;el('left').hidden=v<10;el('right').hidden=v>90;el('slider').value=v}
+function select(i){const [,file,desc,ref]=tabs[i];el('film').pause();el('film').hidden=!!file;el('photo').hidden=!file;
+if(file)el('new').src=file+'.png';if(ref)el('old').src=ref+'.png';
+for(const key of ['slider','old','compare','full'])el(key).hidden=!ref;slide(ref?36:0);
+el('desc').textContent=desc;el('link').href=file?file+'.png':'bridge-probe.mp4';el('link').textContent=zh?(file?'打开原图 ↗':'打开视频 ↗'):(file?'Full size ↗':'Open film ↗');
+[...el('nav').children].forEach((n,k)=>n.setAttribute('aria-pressed',String(i===k)))}
+tabs.forEach(([title],i)=>{const tab=document.createElement('button');tab.textContent=title;tab.onclick=()=>select(i);el('nav').append(tab)});
+el('slider').oninput=e=>slide(e.target.value);el('compare').onclick=()=>slide(50);el('full').onclick=()=>slide(0);select(0);
+</script>
+</html>
