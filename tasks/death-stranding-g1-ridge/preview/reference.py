@@ -1,4 +1,4 @@
-"""V4 reference pictures of the full-load probe with the same framing as V6."""
+"""Live renderer reference views of the unscored full-load bridge probe."""
 
 from math import atan, atan2, degrees
 from pathlib import Path
@@ -11,7 +11,7 @@ from env.look import View
 
 
 def reference():
-    out = Path("recordings/v5")
+    out = Path("recordings/v6/study")
     pose = np.load(out / "probe.npz")["qpos"][195]
     view = View(0, 720, 1280)
     try:

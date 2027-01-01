@@ -8,7 +8,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 ASSETS = Path("downloads/v5").resolve()
-OUT = Path("recordings/v5").resolve()
+OUT = Path("recordings/v6/study").resolve()
 
 
 def node(mat, kind, **props):

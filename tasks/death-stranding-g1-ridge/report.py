@@ -21,12 +21,17 @@ def clearance_report(rows):
     lines = [
         "## Fourth pass and additional layouts",
         "",
-        "Lane numbers run from left (0) to right (2). Each row in [validation.csv](validation.csv) includes the five lane decisions where available, the selected fourth gap from the RGB-D scan and the name of any vane that touched the head on that leg. Seeds 4000–4015 repeat the V4 comparison set. Seeds 5000–5015 were first played after freezing the V5 controller and generator.",
+        "Lane numbers run from left (0) to right (2). Each row in [validation.csv](validation.csv) includes the five lane decisions where available, the selected fourth gap from the RGB-D scan and the name of any vane that touched the head on that leg. Seeds 4000–4015 repeat the V4 comparison set. Seeds 5000–5015 repeat the V5 set. Seeds 6000–6015 were first played after freezing the V6 renderer and policies.",
         "",
         "| Seeds | Plan | Completed | Ending | Leg 4 head contacts (trials) |",
         "|---|---|---|---|---|",
     ]
-    for group, start in (("baseline", 0), ("held_out", 4000), ("fresh", 5000)):
+    for group, start in (
+        ("baseline", 0),
+        ("held_out", 4000),
+        ("v5", 5000),
+        ("fresh", 6000),
+    ):
         plans = ["win", "lose", "ignore_fourth" if group == "baseline" else "shortcut"]
         selected = {}
         for plan in plans:
@@ -79,7 +84,7 @@ def clearance_report(rows):
                     )
     return lines + [
         "",
-        "Across all three groups, win and lose took different lanes on legs 1, 2 and 4. The fourth-only ablation changed just the fourth lane. At that point two cases remain below head height. The vane touched the head in every fourth-only run, yet all five cases still qualified. This isolates the effect on route choice and physical clearance. Head contact carries no direct penalty. The earlier cargo strikes account for the losing verdict.",
+        "Across all four groups, win and lose took different lanes on legs 1, 2 and 4. The fourth-only ablation changed just the fourth lane. At that point two cases remain below head height. The vane touched the head in every fourth-only run, yet all five cases still qualified. This isolates the effect on route choice and physical clearance. Head contact carries no direct penalty. The earlier cargo strikes account for the losing verdict.",
     ]
 
 

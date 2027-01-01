@@ -12,7 +12,7 @@ from env.sensor import capture
 from policies.plans import choose
 from policies.vision import estimate
 
-OUTPUT = Path("recordings/v5")
+OUTPUT = Path("recordings/v6/study")
 
 
 def probe():

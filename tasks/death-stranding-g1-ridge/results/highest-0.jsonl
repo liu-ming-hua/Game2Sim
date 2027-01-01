@@ -1,16 +1,8 @@
 {"event": "two_hand_lift", "t": 3.7, "score": 0, "case": 4, "rise_m": 0.1194, "support_s": 0.284, "normal_n": [1.777, 1.778], "error_m": 0.004}
 {"event": "stowed", "t": 7.9, "score": 0, "case": 4, "height_m": 1.466}
-{"event": "route", "t": 9.32, "score": 0, "station": 0, "lane": 0, "rgbd": {"board": [[1.91, 37.1], [1.36, 4.3], [1.67, 5.9]], "rough_mm": [67, 0, 0], "bank_deg": 0.0, "center": -0.017, "crest": 4.946}, "speed": 0.91, "cruise": 0.91, "balance": true, "load_kg": 1.991}
+{"event": "route", "t": 9.32, "score": 0, "station": 0, "lane": 0, "rgbd": {"board": [[1.9, 37.6], [1.36, 4.3], [1.67, 5.9]], "rough_mm": [67, 0, 0], "bank_deg": 0.0, "center": -0.02, "crest": 4.946}, "speed": 0.91, "cruise": 0.91, "balance": true, "load_kg": 1.991}
 {"event": "push_gate", "t": 9.844, "score": 0, "link": "torso_collision"}
-{"event": "lost_balance", "t": 13.618, "score": 0}
-{"event": "impact", "t": 13.758, "score": 0, "damage_pct": 100.0, "case": 4, "obstacle": "hill0_0_-1", "impulse_ns": 3.747019}
-{"event": "impact", "t": 13.886, "score": 0, "damage_pct": 5.68, "case": 3, "obstacle": "hill0_0_-1", "impulse_ns": 0.03687}
-{"event": "impact", "t": 14.192, "score": 0, "damage_pct": 100.0, "case": 2, "obstacle": "road0", "impulse_ns": 1.159635}
-{"event": "impact", "t": 14.224, "score": 0, "damage_pct": 100.0, "case": 1, "obstacle": "road0", "impulse_ns": 4.71086}
-{"event": "impact", "t": 14.246, "score": 0, "damage_pct": 100.0, "case": 1, "obstacle": "road0", "impulse_ns": 0.245577}
-{"event": "impact", "t": 14.25, "score": 0, "damage_pct": 100.0, "case": 0, "obstacle": "road0", "impulse_ns": 9.759157}
-{"event": "impact", "t": 14.326, "score": 0, "damage_pct": 100.0, "case": 0, "obstacle": "road0", "impulse_ns": 3.255483}
-{"event": "impact", "t": 14.352, "score": 0, "damage_pct": 100.0, "case": 0, "obstacle": "road0", "impulse_ns": 1.663577}
-{"event": "impact", "t": 14.418, "score": 0, "damage_pct": 100.0, "case": 0, "obstacle": "road0", "impulse_ns": 5.164034}
-{"event": "impact", "t": 14.418, "score": 0, "damage_pct": 100.0, "case": 1, "obstacle": "road0", "impulse_ns": 4.948221}
-{"event": "fall", "t": 14.418, "score": 0}
+{"event": "lost_balance", "t": 13.616, "score": 0}
+{"event": "impact", "t": 13.742, "score": 0, "damage_pct": 1.247, "case": 3, "obstacle": "hill0_0_-1", "impulse_ns": 0.0}
+{"event": "impact", "t": 13.754, "score": 0, "damage_pct": 100.0, "case": 4, "obstacle": "hill0_0_-1", "impulse_ns": 2.345377}
+{"event": "fall", "t": 14.416, "score": 0}

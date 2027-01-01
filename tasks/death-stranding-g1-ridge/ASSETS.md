@@ -11,13 +11,13 @@ Run `python env/fetch.py` in this directory to verify SHA-256 digests and extrac
 
 | File or folder | What it is | Creator | Source | License | Changes |
 |---|---|---|---|---|---|
-| recordings/v5/ | Rendered films and state logs, stored separately | Task contributor | [Evidence archive](https://github.com/liu-ming-hua/Game2Sim/tree/e46b1cb2f99336876a83261dd7531c993d523a4c) | Apache-2.0 | Rendered locally from simulations |
+| recordings/v6/ | Rendered films and state logs, stored separately | Task contributor | [Evidence archive](https://github.com/liu-ming-hua/Game2Sim/tree/383ead06db7d628dcd514eab557b5c58e79ec601) | Apache-2.0 | Rendered locally from simulations |
 
-The wheel includes its license in `mjlab-1.6.2.dist-info/licenses/LICENSE`. No model files are republished here. The render command uses system DejaVu Sans fonts. The archive contains SHA256SUMS. The committed revision can be downloaded without an account from [GitHub](https://github.com/liu-ming-hua/Game2Sim/archive/e46b1cb2f99336876a83261dd7531c993d523a4c.zip).
+The wheel includes its license in `mjlab-1.6.2.dist-info/licenses/LICENSE`. No model files are republished here. The render command uses system DejaVu Sans fonts. The archive contains SHA256SUMS. The committed revision can be downloaded without an account from [GitHub](https://github.com/liu-ming-hua/Game2Sim/archive/383ead06db7d628dcd514eab557b5c58e79ec601.zip).
 
-## Optional V5 bridge preview
+## Live scene and optional bridge preview
 
-[Poly Haven](https://polyhaven.com/license) distributes the following scans and lighting under CC0. Run `python -m preview.fetch` from the task directory to download the 2K maps to `downloads/v5/` and check [SHA-256 digests](preview/SHA256SUMS). The preview applies tint, real-world scale, roughness and bump mapping in memory. No commercial game imagery or geometry is used.
+[Poly Haven](https://polyhaven.com/license) distributes the following scans and lighting under CC0. Run `python -m preview.fetch` from the task directory to download the 2K maps to `downloads/v5/` and check [SHA-256 digests](preview/SHA256SUMS). The packaged images under `env/art/` are the only render assets required at runtime besides the G1. `python -m preview.maps` bakes fine relief into five 1024-pixel JPEGs. `python -m preview.sky` in the optional Blender environment renders a 4096 × 2048 horizon from the original mountain generator and the overcast HDR. The offline study also uses roughness and bump maps. No commercial game imagery or geometry is used.
 
 | Asset | Artist credits | Use |
 |---|---|---|

@@ -97,8 +97,8 @@ def main():
         rows = list(csv.DictReader(f))
     jobs = [("baseline", p, s, [], 0.002) for p in ["win", "lose"] for s in range(16)]
     jobs += [("ablation", p, s, [], 0.002) for p in EXTRA for s in range(16)]
-    # Keep the V4 comparison and reserve a separate group first run under V5.
-    for group, start in (("held_out", 4000), ("fresh", 5000)):
+    # Repeat both earlier comparison sets and hold out 16 additional layouts for V6.
+    for group, start in (("held_out", 4000), ("v5", 5000), ("fresh", 6000)):
         jobs += [
             (group, policy, seed, [], 0.002)
             for seed in range(start, start + 16)

@@ -90,7 +90,7 @@ def render(intake):
 
         m = mj.MjModel.from_xml_string(tostring(scene(0), encoding="unicode"))
         c.lookat[:] = (0.264, 0, 0.88)
-        c.distance = 1.02
+        c.distance = 0.77
         c.elevation = -6
         c.azimuth = 180
     try:
@@ -122,7 +122,7 @@ def render(intake):
                     if intake:
                         z = view.data.body("case4").xpos[2]
                         c.lookat[2] = max(0.32, 0.88 + 0.86 * (z - 0.872))
-                        c.distance = 1.02 + 0.47 * abs(z - 0.872)
+                        c.distance = min(0.87, 0.77 + 0.3 * abs(z - 0.872))
                         c.elevation = -6 - 21 * max(0, 0.88 - z)
                     pixels = view.external(c)
                     image.paste(Image.fromarray(pixels), (x, 100))

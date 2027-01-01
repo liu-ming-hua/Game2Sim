@@ -6,7 +6,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-OUT = Path("recordings/v5")
+OUT = Path("recordings/v6/study")
 STEPS = range(126, 537, 2)
 
 
