@@ -44,7 +44,7 @@ class Game:
         if self.over or not 0 <= case <= self.parcel:
             return
         loss = 0.032 * dose
-        self.vibration[case] += loss
+        self.vibration[case] += min(loss, 100 - self.damage[case])
         self.damage[case] = min(100.0, self.damage[case] + loss)
 
     def happen(self, event, **facts):
@@ -65,7 +65,7 @@ class Game:
             i = facts["case"]
             if not 0 <= i <= self.parcel:
                 return
-            self.strikes[i] += facts["impulse_ns"] * 120
+            self.strikes[i] += min(100 - self.damage[i], facts["impulse_ns"] * 120)
             self.damage[i] = round(
                 min(100.0, self.damage[i] + facts["impulse_ns"] * 120), 3
             )
@@ -79,7 +79,7 @@ class Game:
                 facts["speed_m_s"], facts["impulse_ns"] / facts["mass_kg"] - 0.13
             )
             loss = 12 * max(0.0, severity - 0.075) ** 2
-            self.handling[i] += loss
+            self.handling[i] += min(loss, 100 - self.damage[i])
             self.damage[i] = min(100.0, self.damage[i] + loss)
             self.tell(event, damage_pct=round(self.damage[i], 4), **facts)
         elif event in ("dock", "press"):

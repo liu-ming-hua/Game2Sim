@@ -36,12 +36,16 @@ def camera(view, row, portals, side=False):
     c = mj.MjvCamera()
     near = min(abs(x - stop) for stop in STOPS)
     station = math.exp(-((near / 1.7) ** 2))
-    c.lookat[:] = (x + 0.4 - 0.84 * station, y, 0.76 + 0.75 * (row["qpos"][2] - 0.78))
-    c.distance = 3.65 + 0.21 * station
-    c.elevation = -14 - 4 * station
+    c.lookat[:] = (
+        x + 0.4 - 0.52 * station,
+        y - 0.35 * station,
+        0.76 + 0.75 * (row["qpos"][2] - 0.78),
+    )
+    c.distance = 3.72 - 0.52 * station
+    c.elevation = -15 - 9 * station - 19 * math.exp(-(((x - 25) / 1.85) ** 2))
     # Move alongside the stack while it passes each low bar.
     proximity = max(math.exp(-(((x - pos - 0.43) / 1.05) ** 2)) for pos, _ in portals)
-    c.azimuth = 27 + 59 * max(proximity, station)
+    c.azimuth = 29 + 55 * proximity - 8 * station
     if side:
         c.azimuth = 79
         c.elevation = -16
@@ -51,7 +55,10 @@ def camera(view, row, portals, side=False):
     post = (
         (m.geom_bodyid == 0)
         & (m.geom_contype == 0)
-        & (abs(m.geom_pos[:, 1] + 1.945) < 0.01)
+        & (
+            (abs(m.geom_pos[:, 1] + 1.945) < 0.01)
+            | (abs(m.geom_pos[:, 1] + 2.56) < 0.01)
+        )
         & (abs(m.geom_pos[:, 0] - x) < 2.4)
     )
     m.geom_rgba[post, 3] = 0
@@ -66,8 +73,8 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
     def text(x, y, msg, size, color=BONE, mono=False):
         draw.text((x, y), msg, fill=color, font=font(size, mono), anchor="lm")
 
-    draw.rounded_rectangle((22, 20, 442, 98), 9, fill=INK)
-    text(38, 44, "RIDGE   V2    /    G1 RELAY", 22)
+    draw.rounded_rectangle((22, 20, 466, 98), 9, fill=INK)
+    text(38, 44, "RIDGE  V3    /    G1 RELAY", 22)
     text(
         38,
         76,
@@ -76,9 +83,17 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         MINT,
         True,
     )
+    zones = ["BASE CAMP", "SHALE CUT", "RIVER SPAN", "LOW PASS", "SUMMIT POST"]
+    stop = min(4, row["station"] - int(row["action"] == "retract"))
+    draw.rounded_rectangle((22, 106, 305, 145), 6, fill=INK)
+    text(38, 126, f"0{stop + 1}  /  {zones[stop]}", 17, GOLD, True)
     draw.rounded_rectangle((935, 18, 1259, 239), 8, fill=INK)
     main.paste(eye, (941, 24))
     text(954, 221, "G1   /   HEAD CAMERA", 15, MINT, True)
+    if row["action"] in ("transfer", "lower", "settle", "retract"):
+        draw.rounded_rectangle((935, 247, 1259, 290), 7, fill=INK)
+        tilt = math.degrees(math.hypot(*row["rack_rad"]))
+        text(951, 268, f"RACK TILT   {tilt:4.1f} deg", 16, GOLD, True)
     draw.rectangle((0, 629, 1280, 720), fill=INK)
     distance = min(1, max(0, row["qpos"][0] / DOCK))
     draw.rectangle((0, 625, 1280, 629), fill="#47646c")
@@ -87,7 +102,7 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         px = int(x / DOCK * 1280)
         draw.rectangle((px - 2, 621, px + 2, 633), fill=BONE)
     action = row["action"]
-    i = min(row["station"], 4)
+    i = stop
     x = row["qpos"][0]
     if result:
         text(
@@ -99,6 +114,8 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         )
     elif hit:
         text(28, 655, "CARGO IMPACT", 24, CORAL)
+    elif action == "retract":
+        text(28, 655, "RACK  /  RETRACT", 22)
     elif action.startswith("cross"):
         lane = int(action[-1])
         text(
@@ -124,8 +141,8 @@ def render(plan, seed, seconds):
     with gzip.open(LOGS / (name + ".jsonl.gz")) as f:
         rows = [json.loads(line) for line in f]
     trace = Path(f"results/traces/{name}-0.jsonl")
-    if plan == "highest":
-        trace = Path(f"results/highest-{seed}.jsonl")
+    if plan in ("highest", "early_release"):
+        trace = Path(f"results/{plan}-{seed}.jsonl")
     events = [e for row in rows for e in row["events"]]
     if events != [json.loads(line) for line in trace.read_text().splitlines()]:
         raise ValueError("recording does not match trial trace")
@@ -138,7 +155,11 @@ def render(plan, seed, seconds):
         )
     view = View(seed, 720, 1280)
     inset = mj.Renderer(view.model, height=180, width=312, max_geom=3000)
-    impacts = [e["t"] for e in events if e["event"] == "impact"]
+    impacts = [
+        e["t"]
+        for e in events
+        if e["event"] == "impact" or (e["event"] == "landing" and e["speed_m_s"] > 0.5)
+    ]
     cmd = [
         "ffmpeg",
         "-y",
@@ -221,7 +242,9 @@ def render(plan, seed, seconds):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("plan", choices=["win", "lose", "shortcut", "highest"])
+    parser.add_argument(
+        "plan", choices=["win", "lose", "shortcut", "highest", "early_release"]
+    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--seconds", type=int)
     args = parser.parse_args()

@@ -78,7 +78,7 @@ def decorate(xml, seed):
     )
     pelvis = world.find(".//body[@name='pelvis']")
     pelvis.remove(pelvis.find("light"))
-    world.find("geom[@name='ground']").set("rgba", ".26 .36 .32 1")
+    mechanism(xml, world)
     for i in range(5):
         case = world.find(f".//body[@name='case{i}']")
         for side in [-1, 1]:
@@ -110,6 +110,10 @@ def decorate(xml, seed):
                 hill.set(
                     "rgba", (".42 .42 .36" if rise < 0.3 else ".34 .34 .29") + " 1"
                 )
+                edge_offset = 0.33 if i == 2 else 0.532
+                half_length = float(hill.get("size").split()[0])
+                if i == 2:
+                    hill.set("rgba", ".27 .34 .36 1")
                 # Edge paint follows the bank and the grade.
                 for edge in (-1, 1):
                     a, b, c = map(float, hill.get("pos").split())
@@ -119,13 +123,13 @@ def decorate(xml, seed):
                         (
                             a + 0.046 * sin(angle),
                             b
-                            + edge * 0.532 * cos(bank)
+                            + edge * edge_offset * cos(bank)
                             - 0.046 * sin(bank) * cos(angle),
                             c
-                            + edge * 0.532 * sin(bank)
+                            + edge * edge_offset * sin(bank)
                             + 0.046 * cos(bank) * cos(angle),
                         ),
-                        (0.74, 0.012, 0.001),
+                        (half_length - 0.024, 0.015, 0.001),
                         ".78 .72 .54",
                         euler=hill.get("euler"),
                     )
@@ -170,14 +174,91 @@ def decorate(xml, seed):
         rack = world.find(".//body[@name='rack']")
         for s in (-1, 1):
             part(rack, (-0.019, s * 0.097, i * 0.113), (0.009, 0.013, 0.048), METAL)
-    landscape(world, asset)
+    landscape(world, asset, plan)
     depot(world)
     return xml
 
 
-def landscape(world, asset):
+def mechanism(xml, world):
+    # These segments connect real rail and clamp links. They exert no forces.
+    rack = world.find(".//body[@name='rack']")
+    part(rack, (0, 0, 0.43), (0.012, 0.065, 0.16), INK)
+    tendons = add(xml, "tendon")
+    for i in range(5):
+        slider = world.find(f".//body[@name='slide{i}']")
+        clamp = world.find(f".//body[@name='clamp{i}']")
+        part(slider, (0, 0, 0), (0.025, 0.036, 0.025), METAL)
+        part(clamp, (-0.016, 0, 0), (0.014, 0.053, 0.023), TEAL)
+        for tag, body, pos in [
+            ("base", rack, (0, 0.034, 0.144 * i)),
+            ("rail", slider, (0, 0, 0)),
+            ("winch", slider, (0, 0, 0.043)),
+            ("latch", clamp, (0, 0, 0)),
+        ]:
+            add(
+                body,
+                "site",
+                name=f"{tag}{i}",
+                pos=vec(pos),
+                size=".001",
+                rgba="0 0 0 0",
+            )
+        for a, b, w, color in [
+            ("base", "rail", 0.016, AMBER),
+            ("winch", "latch", 0.010, INK),
+        ]:
+            segment = add(tendons, "spatial", width=str(w), rgba=color + " 1")
+            add(segment, "site", site=f"{a}{i}")
+            add(segment, "site", site=f"{b}{i}")
+
+
+def landscape(world, asset, plan):
     # Low-poly rock outcrops and fir trees on both shoulders.
     rng = Random(230)
+    mid = plan["paths"][2][0]
+    for left, right in [(-6, mid - 1.31), (mid + 1.31, 57)]:
+        length = (right - left) / 2
+        center = (right + left) / 2
+        part(world, (center, 0, -0.67), (length, 31, 0.605), ".21 .32 .26")
+        for sign in [-1, 1]:
+            part(world, (center, 1.935 * sign, 0.002), (length, 0.023, 0.002), WHITE)
+            for x in range(int(left) + 1, int(right), 2):
+                part(world, (x, 2.17 * sign, 0.13), (0.045, 0.045, 0.20), INK)
+                part(world, (x, 2.17 * sign, 0.29), (0.053, 0.053, 0.047), AMBER)
+    # Glacial stream underneath the exposed spans.
+    part(world, (mid, 0, -0.87), (1.307, 25, 0.04), ".08 .43 .53")
+    for j in range(55):
+        part(
+            world,
+            (mid + rng.uniform(-1.1, 1.1), rng.uniform(-12, 12), -0.825),
+            (0.013, rng.uniform(0.07, 0.36), 0.004),
+            ".54 .78 .75",
+            euler="0 0 .18",
+        )
+    for y in LANES:
+        part(world, (mid, y, -0.63), (0.13, 0.31, 0.59), METAL)
+        part(world, (mid, y, -0.055), (0.2, 0.34, 0.05), INK)
+    for side in [-1, 1]:
+        # The final outpost stands on the far bank.
+        y = side * 2.4
+        part(world, (54, y, 1.33), (1.6, 1.43, 1.4), INK)
+        part(world, (54, y, 2.75), (1.68, 1.59, 0.056), METAL)
+        for j in range(6):
+            part(
+                world,
+                (52.38, y + (j - 2.5) * 0.44, 1.51),
+                (0.021, 0.17, 0.45),
+                ".31 .60 .64",
+            )
+        part(world, (52.35, y, 2.35), (0.045, 1.4, 0.072), AMBER)
+        for j in range(2):
+            part(world, (34 + j * 1.9, side * 2.56, 1.28), (0.16, 0.21, 1.32), METAL)
+    for x in [34, 35.9]:
+        part(world, (x, 0, 2.79), (0.21, 2.77, 0.15), INK)
+        part(world, (x - 0.22, 0, 2.79), (0.018, 2.36, 0.04), AMBER)
+    for sign in [-1, 1]:
+        part(world, (34.95, sign * 2.52, 2.67), (1.06, 0.11, 0.095), METAL)
+    part(world, (34.96, 0, 3.06), (1.33, 2.79, 0.065), METAL)
     for i in range(3):
         add(
             asset,
@@ -190,6 +271,8 @@ def landscape(world, asset):
         for i in range(-2, 30):
             x = i * 2.0 + rng.random()
             y = side * rng.uniform(4.4, 8.6)
+            if abs(x - mid) < 1.38:
+                continue
             part(world, (x, y, 0), (0.078, 0.79), INK, "cylinder")
             for j in range(3):
                 part(
@@ -203,6 +286,8 @@ def landscape(world, asset):
                 )
         for j in range(60):
             x = rng.uniform(-2, 54)
+            if abs(x - mid) < 1.38:
+                continue
             y = side * rng.uniform(3.2, 6.7)
             part(
                 world,
@@ -242,12 +327,6 @@ def landscape(world, asset):
                 mesh=name,
                 euler=f"0 0 {i * 0.37}",
             )
-    part(world, (25, 0, -0.041), (29, 2.01, 0.042), ".47 .46 .39")
-    for sign in [-1, 1]:
-        part(world, (25, sign * 1.935, 0.002), (29, 0.023, 0.002), WHITE)
-        for i in range(27):
-            part(world, (i * 2, sign * 2.17, 0.16), (0.047, 0.047, 0.16), INK)
-            part(world, (i * 2, sign * 2.17, 0.29), (0.052, 0.052, 0.044), AMBER)
 
 
 def depot(world):
@@ -291,26 +370,18 @@ def depot(world):
                 (0.111 if dx == 0 else 0.018, 0.012, 0.018 if dx == 0 else 0.091),
                 WHITE,
             )
-        center = x - 1.39
-        for s in [-1, 1]:
-            part(world, (center, s * 0.63, 0.005), (0.70, 0.016, 0.001), TEAL)
-            part(world, (center + s * 0.68, 0, 0.005), (0.016, 0.64, 0.001), TEAL)
-            for side in [-1, 1]:
-                part(
-                    world,
-                    (center + s * 0.56, side * 0.56, 0.006),
-                    (0.11, 0.025, 0.001),
-                    WHITE,
-                )
-        for r in [0.18, 0.09]:
-            part(
-                world,
-                (center, 0, 0.006 - r * 0.006),
-                (r, 0.0006),
-                WHITE if r > 0.1 else TEAL,
-                "cylinder",
-            )
-        part(world, (x, 0.0, 0.003), (0.035, 0.22, 0.002), WHITE)
+        cx = x - 0.36
+        cy = -0.80
+        part(world, (cx, cy, 0.23), (0.34, 0.29, 0.23), INK)
+        part(world, (cx, cy, 0.088), (0.418, 0.343, 0.088), METAL)
+        part(world, (cx, cy, 0.438), (0.415, 0.34, 0.018), AMBER)
+        for sign in (-1, 1):
+            part(world, (cx, cy + sign * 0.323, 0.521), (0.41, 0.012, 0.001), WHITE)
+            part(world, (cx + sign * 0.393, cy, 0.521), (0.012, 0.326, 0.001), WHITE)
+            part(world, (cx, cy + sign * 0.29, 0.315), (0.22, 0.005, 0.028), TEAL)
+        part(world, (cx, cy, 0.522), (0.13, 0.001), WHITE, "cylinder")
+        part(world, (cx, cy, 0.524), (0.10, 0.001), TEAL, "cylinder")
+        part(world, (x, 0, 0.003), (0.035, 0.22, 0.002), WHITE)
 
 
 class View:
@@ -360,21 +431,27 @@ class View:
         import numpy as np
 
         rows, cols = depth.shape
-        f = 0.5 * rows / np.tan(np.deg2rad(self.model.cam_fovy[0] / 2))
-        y, x = np.mgrid[:rows:2, :cols:2]
-        z = depth[::2, ::2]
+        f = (
+            0.5
+            * rows
+            / np.tan(np.deg2rad(self.model.cam_fovy[self.model.camera("eyes").id] / 2))
+        )
+        y, x = np.mgrid[:rows, :cols]
+        z = depth
         cloud = np.stack(
             ((x + 0.5 - cols / 2) * z / f, (rows / 2 - y - 0.5) * z / f, -z), axis=-1
         )
-        up = self.data.cam_xmat[0].reshape(3, 3)[2]
+        up = self.data.cam_xmat[self.model.camera("eyes").id].reshape(3, 3)[2]
         right = np.cross([0, 0, -1], up)
+        if np.linalg.norm(right) < 1e-5:
+            return [None] * 3
         right /= np.linalg.norm(right)
         forward = np.cross(up, right)
         height = cloud @ up
         distance = cloud @ forward
         side = cloud @ right
         values = []
-        for offset in (-1.16, 0.0, 1.16):
+        for offset in reversed(LANES):
             mask = (
                 (distance > 3.6)
                 & (distance < 4.65)
