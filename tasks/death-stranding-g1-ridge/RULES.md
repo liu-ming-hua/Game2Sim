@@ -7,33 +7,41 @@
 | Source mechanic | Event and adaptation | Reason |
 |---|---|---|
 | Carry a load, beginner guide | Start standing with five free parcels restrained on a back rack. Remove the top one at each stop. | Changing load and balance without a packing menu |
-| Study terrain, both developer guides | Walk via one of three passes and push an entry rail. Two ridges have movable overhead obstacles. Three have banked paths. | Contrast steep climbs with low headroom |
-| Protect contents, Eastern Region tips | Each case striking a vane accumulates damage proportional to normal impulse. | A continuous measured proxy for impacts |
+| Study terrain, both developer guides | Walk via one of three passes and push an entry rail. Three ridges have movable overhead obstacles. Three have banked paths. | Contrast steep climbs with low headroom |
+| Protect contents, Eastern Region tips | Integrate strikes, travel vibration and landing shocks separately. | A continuous measured proxy for impacts |
 | Avoid falls, beginner guide | A fall or leaving the trail ends the trial. | Prevent bypasses and end unsafe attempts |
-| Use delivery terminals, Eastern Region tips | The left hand moves the switch, allowing one physical release. A parcel must settle on the matching pad. | Separate authorization from the actual arrival of goods |
+| Use delivery terminals, Eastern Region tips | The left hand moves the switch, authorizing a powered transfer. A parcel must settle on the matching pad. | Separate authorization from the actual arrival of goods |
 | Order condition, developer and trophy guides | Count parcels that arrive with damage at or below 10%. All five must qualify. | A strict, repeatable test of careful handling |
 
 ## Kept, changed, left out
 
-The loaded walk, choice of route, condition and terminal interaction remain. V2 replaces one receipt for the whole stack with five separate receivers. The map, numeric route board, automatic rack and order are original. The stack starts loaded. We omit manual loading, grasping, weather, construction, enemies, recovery, vehicles, other players and likes. No other characters participate. We model contents damage from overhead strikes only. Falls end the run outright. Receiver impacts, vibration, wear and container damage are unscored.
+The loaded walk, choice of route, condition and terminal interaction remain. Each of five receivers accepts a separate parcel. V3 replaces the earlier ejector with a powered two-axis carriage per case. The numerical board, machinery, terrain and order are original. Every parcel starts loaded. Packing, grasping, container wear, weather, construction, recovery, combat, vehicles, other players and likes are outside this slice.
 
 ## Scoring, start, and end
 
-Start at zero with five undamaged cases. The adapted order score (`source_score`) counts accepted parcels, 0–5. It is a proxy for the condition order. The game's rank formula is unverified. The additional `benchmark_score` sums 100 minus damage percentage for every physically delivered case and divides by five. Undelivered items contribute zero. A damaged case can reach its pad and earn partial credit. The final verdict comes after the fifth delivery. Disabling `condition` changes only the verdict.
+Start standing with five undamaged cases and no deliveries. The adapted order score (`source_score`) counts accepted parcels, 0–5. It is a proxy for the condition order. The commercial game's rank formula is unverified. The additional `benchmark_score` sums remaining health percentages over physically delivered parcels and divides by five. Undelivered items contribute zero. A damaged item can earn partial credit. After five deliveries the order succeeds only if every parcel has at most 10% damage. Disabling `condition` changes the verdict alone.
 
-The script that omits the last hand press ends unconfirmed with four deliveries. Disabling `terminal` authorizes the rack at docking for all stops. The pads and physics still apply. A missed pad, fall, boundary violation or abandoned plan cannot complete the trial. A 150 s simulator watchdog is the only timeout. There is no reproduced game clock.
+A plan that exits after docking without authorization is unconfirmed. Disabling `terminal` authorizes the rack on docking at each stop. The shortcut omits the last hand press and normally scores four. Fall, departure from the trail, a missed receiver or an abandoned plan prevent completion. A 165 s simulation watchdog is the only timeout. It allows recovery beyond the measured duration. No game clock was copied.
 
-## Parameters
+## Damage model
 
-All values are benchmark choices. [Development notes](NOTES.md) describe measurements that informed them.
+The following numbers are benchmark choices. [Development notes](NOTES.md) describe the probes. No commercial damage constants or real packaging failure limits were available. Start each item at 100% health. Add each damage contribution up to a total of 100%.
 
-| Component | Units, thresholds and rationale |
+| Source | Measured quantity | Loss in percentage points |
+|---|---|---|
+| Strike | Integrate normal force per case and obstacle through each continuous contact in N s. Include vane contacts and static terrain impacts during the fall observation window. | 120 times the impulse. This retains V2 sensitivity to direct strikes. |
+| Travel | At 50 Hz take the difference of case velocities divided by 0.02 s. Smooth the vector with 35% new and 65% previous value. Let a be its norm in m/s². | Add 0.032 × max(0, a − 4)² × 0.02 while attached and travelling. Ignore the struck case during impact and for 160 ms afterward. Stop charging vibration at the dock. |
+| Landing | Measure downward speed v on first contact and total normal impulse J until the parcel stops descending, separates or reaches 80 ms. Let m be case mass. | Set u = max(v, J/m − 0.13 m/s). Add 12 × max(0, u − 0.075 m/s)² once. Using the larger estimate avoids billing the same landing twice. |
+
+## Physical parameters
+
+| Component | Own values and reasons |
 |---|---|
-| Load | Each parcel weighs 0.32–0.46 kg. Centers are spaced 144 mm vertically. A 0.28 kg frame supports five solver welds to the rack. A tie opens permanently on release. |
-| Terrain | Stations every 10 m. Three lanes spaced 1.16 m apart. Each climb and descent runs 1.55 m horizontally. Rise varies up to 0.53 m. The final three ridges add a 0.022–0.052 rad cross slope of either sign. Steep alternatives can have protruding rocks. |
-| Clearance | The first two center openings are 1.362–1.375 m above the crest. Higher side openings compete with steeper grades. The careful plan keeps a nominal 7 cm margin. Both plans minimize 2.32 per side excursion plus squared grade in units of six percentage points. The losing plan drops only the clearance constraint. |
-| Damage | Integrate normal force per case and vane through each continuous contact. On separation add 120 percentage points per N s, capped at 100%. Compare each total against 10%. The scale separates direct strikes from light taps. |
-| Switch | Dock within 0.35 m longitudinally and 0.24 m laterally. Require 10 mm displacement for 40 ms with left hand contact at trigger. Allow contact gaps of at most 24 ms while the switch stays depressed. |
-| Unload | Open the top tie and apply a 60 ms ejector pulse to the parcel with the opposite force on the frame. Force equals parcel mass times (−31, 0, 27) m/s² in world axes. The mechanism is idealized. Gravity, collisions and friction determine the landing. No parcel pose is assigned after reset. |
-| Receipt | Each 1.40 × 1.30 m pad is centered 1.39 m behind its switch station. Require center inside, pad contact, speed below 0.08 m/s and spin below 0.4 rad/s for 200 ms. Allow 2.1 s per release. |
-| Safety | Pelvis height below 0.51 m or vertical projection of its up-axis below 0.55 signals a fall. A lateral offset beyond 1.87 m leaves the trail. |
+| Load | Five free bodies of 0.32–0.46 kg each at 144 mm spacing. Each is held on a carriage by a releasable weld. A 0.28 kg frame and ten 16 g slider bodies form the rack. Two harness hinges have ±0.11 rad limits, 96 N m/rad stiffness and 4.6 N m s/rad damping. |
+| Terrain | Five 10 m legs. Three lanes spaced 1.16 m apart. Runs are 1.55 m each way except the final 1.32 m ascent and 1.78 m descent. Rise reaches 0.53 m. Shale slabs add 9–22 mm. Bank angles on legs 3–5 are 0.022–0.052 rad in either direction. The narrow span is 0.74 m wide. |
+| Route | First two center openings are 1.362–1.375 m. Two openings on leg four are 1.19–1.26 m. Keep 7 cm over nominal load height. Minimize 2.32 for a lateral excursion plus squared grade in units of six percentage points and squared roughness in units of 20 mm. The losing plan drops only the clearance filter. |
+| Gait | Cruise at a commanded 0.91 m/s. Within 2 m of each crest use max(0.77, 0.87 − 0.05 × risk) m/s. Risk sums absolute bank in degrees divided by three, roughness in mm divided by 20, load in kg divided by two, and one for width below 0.8 m. Extra waist feedback targets roll and pitch with gain 0.22 and a ±0.045 rad correction limit. |
+| Switch | Dock within 0.35 m longitudinally and 0.24 m laterally. Require switch displacement of 10 mm for 40 ms with left hand contact at trigger. Permit gaps up to 24 ms while travel persists. |
+| Transfer | Raise the top parcel by a nominal 39 mm, extend the rail 0.795 m rightward, descend and brake near the 0.52 m platform. Position servos have gain 1800 N/m and ±45 N limits. First receiver contact opens the tie. In the early-release experiment the latch opens after extension. Gravity and contact determine the landing. No parcel pose is set during a trial. |
+| Receipt | Each 0.84 × 0.686 m platform is centered 0.36 m behind and 0.80 m right of its station. Require center inside, contact, linear speed below 0.08 m/s and spin below 0.4 rad/s for 200 ms. Allow 290 control cycles for transfer. |
+| Safety | Pelvis height below 0.51 m or vertical up-axis projection below 0.55 triggers an irreversible fall. Observe contact for 0.8 s before terminating. Otherwise lateral offset over 1.87 m leaves the trail. |

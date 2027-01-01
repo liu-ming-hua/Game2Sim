@@ -10,6 +10,6 @@ Run `python env/fetch.py` in this directory to verify SHA-256 digests and extrac
 
 | File or folder | What it is | Creator | Source | License | Changes |
 |---|---|---|---|---|---|
-| recordings/v2/ | Rendered films and state logs, stored separately | Task contributor | [Evidence archive](https://github.com/liu-ming-hua/Game2Sim/tree/274d50ea146c352ee11ca74e9896c3ddcc2e86af) | Apache-2.0 | Rendered locally from simulations |
+| recordings/v3/ | Rendered films and state logs, stored separately | Task contributor | [Evidence archive](https://github.com/liu-ming-hua/Game2Sim/tree/f9850ed184cfa6a5d1b96718c12856a259d27e8b) | Apache-2.0 | Rendered locally from simulations |
 
-The wheel includes its license in `mjlab-1.6.2.dist-info/licenses/LICENSE`. No model files are republished here. The render command uses system DejaVu Sans fonts. The archive contains SHA256SUMS. The committed revision can be downloaded without an account from [GitHub](https://github.com/liu-ming-hua/Game2Sim/archive/274d50ea146c352ee11ca74e9896c3ddcc2e86af.zip).
+The wheel includes its license in `mjlab-1.6.2.dist-info/licenses/LICENSE`. No model files are republished here. The render command uses system DejaVu Sans fonts. The archive contains SHA256SUMS. The committed revision can be downloaded without an account from [GitHub](https://github.com/liu-ming-hua/Game2Sim/archive/f9850ed184cfa6a5d1b96718c12856a259d27e8b.zip).
