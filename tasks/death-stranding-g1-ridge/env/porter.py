@@ -1,11 +1,13 @@
 """G1 with five strapped cases. All torques are applied at articulated joints."""
 
-from functools import lru_cache
-from math import pi, sin, cos
 import xml.etree.ElementTree as ET
-import numpy as np
+from functools import lru_cache
+from math import cos, pi, sin
+
 import mujoco as mj
+import numpy as np
 import onnxruntime as ort
+
 from env.fetch import MODEL, POLICY
 
 add = ET.SubElement
@@ -38,7 +40,7 @@ def controller():
     return (s, names, *arrays)
 
 
-def pack_xml(mass=0.22):
+def pack_xml(mass=0.35):
     xml = ET.parse(MODEL).getroot()
     xml.find("compiler").set("meshdir", str(MODEL.parent / "assets"))
     world = xml.find("worldbody")
@@ -61,8 +63,8 @@ def pack_xml(mass=0.22):
         "geom",
         name="frame",
         type="box",
-        size=".012 .122 .343",
-        pos="0 0 .285",
+        size=".012 .122 .247",
+        pos="0 0 .19",
         mass=".28",
         rgba=".10 .16 .18 1",
     )
@@ -108,7 +110,7 @@ class Walker:
         mj.mj_forward(m, d)
         self.tick = 0
 
-    def drive(self, v, hook=None):
+    def drive(self, v, hook=None, reach=0.0):
         m, d = self.m, self.d
         phase = 2 * pi * (self.tick % 30) / 30
         gait = [sin(phase), cos(phase)] if any(v) else [0.0, 0.0]
@@ -125,6 +127,8 @@ class Walker:
         )
         self.last = self.net.run(None, {"obs": obs[None].astype(np.float32)})[0].ravel()
         target = self.home + self.scale * self.last
+        if reach:
+            target[15:19] += reach * (np.array([-0.85, 0.42, 0, 0.56]) - target[15:19])
         for _ in range(self.substeps):
             d.ctrl[:] = self.kp * (target - d.qpos[7:36]) - self.kd * d.qvel[6:35]
             mj.mj_step(m, d)

@@ -45,7 +45,7 @@ class Game:
                 return
             self.damaged.add(i)
             self.tell(event, **facts)
-        elif event in ("fall", "off_trail", "watchdog", "abandoned"):
+        elif event in ("fall", "off_trail", "watchdog", "unconfirmed", "abandoned"):
             self.over = True
             self.timed_out = event == "watchdog"
             self.tell(event, **facts)
