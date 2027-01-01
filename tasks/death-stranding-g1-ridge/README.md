@@ -1,6 +1,6 @@
 # Ridge relay with a Unitree G1
 
-> **V5 visual study** · [Bridge preview and reproduction](preview/README.md) · [Images and film](https://github.com/liu-ming-hua/Game2Sim/tree/2c73265e7e598ec6b6de2cef74a14492cb92093c). This branch preserves the V4 benchmark below.
+> **V5** · [Bridge preview and reproduction](preview/README.md) · [Images and film](https://github.com/liu-ming-hua/Game2Sim/tree/2c73265e7e598ec6b6de2cef74a14492cb92093c). The offline visual study covers the bridge. The full scored runs use MuJoCo.
 
 Lift a free case with both palms and carry a tall load over five mountain passes. The highest opening can lead onto unstable ground, while an easy climb may leave too little headroom. Lower one case at each station and keep every case within the 10% damage allowance.
 
@@ -8,7 +8,8 @@ Lift a free case with both palms and carry a tall load over five mountain passes
 
 - [Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) originally described a single-stop Death Stranding adaptation. The updated proposal covers five deliveries, two-handed intake and camera-guided route choice. [Rules and sources](RULES.md) describe what is original to the benchmark.
 - [liu-ming-hua](https://github.com/liu-ming-hua) chose the humanoid delivery task, supplied compute and directed the design. Codex assisted with code, experiments, documentation and rendering.
-- Five scored sub-goals require five different parcels to settle at five different receivers. The G1 scoops up the last case, walks under load, pushes the entry rail and presses each station switch with its left hand. The assisted rack transfers the top case sideways and lowers it until the pad supports it.
+- Five scored sub-goals require five different parcels to settle at five different receivers. The G1 performs **three kinds of physical action**. It scoops up the last case with both palms, walks under load and presses each station switch with its left hand.
+- The torso pushes the entry rail during walking. We count `push_gate` as incidental contact within that action. The powered rack handles stowage, transfer and lowering automatically. Neither adds an action type.
 
 ## Environment
 
@@ -19,7 +20,7 @@ MuJoCo 3.5.0 simulates a free-base 29-DoF G1 on a 50 m course. Four cases start 
 | Base camp | Clear a swinging rail, then compare headroom and grade at full load |
 | Shale cut | Traverse raised stone slabs on the approach to a second low opening |
 | River span | Follow a 0.74 m wide banked path over a gap |
-| Low pass | Choose the high opening under the canopy |
+| Low pass | Leave the gentlest lane to clear a low vane with the G1’s head |
 | Summit post | Cross a short ascent and a longer descent before the last handover |
 
 ### Policy interface
@@ -43,7 +44,7 @@ python "$T/env/fetch.py"
 python "$S/run_trials.py" "$T" --try nothing --seeds 0
 python "$S/run_trials.py" "$T" --replay --only win --seeds 0
 python "$S/run_trials.py" "$T" --replay
-python "$S/check_task.py" "$T" --strict
+MUJOCO_GL=egl python "$S/check_task.py" "$T" --strict
 ```
 
 ## Results
@@ -51,14 +52,14 @@ python "$S/check_task.py" "$T" --strict
 <!-- results -->
 | Condition | Plan | Completed | Timeouts | Mean time (s) | Mean score of the game | Mean benchmark score |
 |---|---|---|---|---|---|---|
-| Winning plan | `win` | 16/16 | 0 | 113.23 | 5 | 99.22 |
-| Losing plan | `lose` | 0/16 | 0 | 112.86 | 3 | 85.99 |
-| Losing plan, tested rule off | `lose` | 16/16 | 0 | 112.86 | 3 | 85.99 |
-| Shortcut | `shortcut` | 0/16 | 0 | 109.15 | 4 | 79.41 |
+| Winning plan | `win` | 16/16 | 0 | 113.27 | 5 | 99.22 |
+| Losing plan | `lose` | 0/16 | 0 | 112.47 | 3 | 86 |
+| Losing plan, tested rule off | `lose` | 16/16 | 0 | 112.47 | 3 | 86 |
+| Shortcut | `shortcut` | 0/16 | 0 | 109.21 | 4 | 79.41 |
 <!-- /results -->
 
 - Videos include [two palms versus one](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/pickup-0.mp4), [successful delivery](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/win-0.mp4), [ignored clearance](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/lose-0.mp4), [single-hand failure](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/one_hand-0.mp4), [first handover comparison](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/handover-0.mp4), [premature release](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/early_release-0.mp4) and [fall on the steep route](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/highest-0.mp4). All show seed 0. Each delivery comparison freezes at receipt.
-- [Recordings](https://github.com/liu-ming-hua/Game2Sim/tree/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/recordings) cover every winning seed and all four filmed failures. Gzip JSON lines include poses, velocities, actions, controls, camera transforms, raw route samples, contacts, ties, rack angles, damage, events and scores at 20 Hz plus event samples. Replay replaces local files under `recordings/v4/`.
+- [Recordings](https://github.com/liu-ming-hua/Game2Sim/tree/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/recordings) cover every winning seed and all four filmed failures. Gzip JSON lines include poses, velocities, actions, controls, camera transforms, raw route samples, contacts, ties, rack angles, damage, events and scores at 20 Hz plus event samples. Replay replaces local files under `recordings/v5/`.
 - The [comparison](results/comparison.md) summarizes [240 additional trials](results/validation.csv). The winning plan passed all 16 extra layouts (4000–4015). Disabling terminal authorization allowed all 16 shortcuts. At 1 ms all 64 endings matched. On seed 1 both direct-route trials went from three to four accepted cases.
 - In the [layout scan](results/layouts.csv) all 160 generated courses passed the geometry checks. [Load trials](results/probes.csv) and [landing trials](results/landings.csv) informed the controller and damage model.
 
@@ -80,4 +81,4 @@ python handover.py
 
 ## Work record
 
-[Development notes](NOTES.md) include failures, design choices and the limits of the measurements. Human hours were not logged. The contributor completed a manual review of the AI-assisted work. No core team engineering help. No commercial game build, real robot, articulated finger grasp or learned high-level planner was tested.
+[Development notes](NOTES.md) include failures, design choices and the limits of the measurements. Human hours were not logged. The contributor reviewed V4. The V5 changes await human review. No core team engineering help. No commercial game build, real robot, articulated finger grasp or learned high-level planner was tested.

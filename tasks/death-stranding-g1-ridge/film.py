@@ -89,7 +89,7 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         draw.text((x, y), msg, fill=color, font=font(size, mono), anchor="lm")
 
     draw.rounded_rectangle((22, 20, 466, 98), 9, fill=INK)
-    text(38, 44, "RIDGE  V4    /    G1 RELAY", 22)
+    text(38, 44, "RIDGE  V5    /    G1 RELAY", 22)
     text(
         38,
         76,
@@ -150,7 +150,7 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
             MINT if result == "order_complete" else CORAL,
         )
     elif hit:
-        text(28, 655, "CARGO IMPACT", 24, CORAL)
+        text(28, 655, hit, 24, CORAL)
     elif action in ("start", "scoop", "lift", "stow"):
         label = {
             "start": "DISPATCH",
@@ -208,9 +208,10 @@ def render(plan, seed, seconds):
     view = View(seed, 720, 1280)
     inset = mj.Renderer(view.model, height=180, width=312, max_geom=3000)
     impacts = [
-        e["t"]
+        (e["t"], "HEAD CONTACT" if e["event"] == "head_contact" else "CARGO IMPACT")
         for e in events
-        if e["event"] == "impact" or (e["event"] == "landing" and e["speed_m_s"] > 0.5)
+        if e["event"] in ("impact", "head_contact")
+        or (e["event"] == "landing" and e["speed_m_s"] > 0.5)
     ]
     cmd = [
         "ffmpeg",
@@ -277,7 +278,10 @@ def render(plan, seed, seconds):
                     portals,
                     speed,
                     result,
-                    any(0 <= now - t < 1.5 for t in impacts),
+                    next(
+                        (label for t, label in reversed(impacts) if 0 <= now - t < 1.5),
+                        "",
+                    ),
                 )
                 writer.stdin.write(img.tobytes())
                 if result:

@@ -25,7 +25,7 @@
 {"event": "touchdown", "t": 72.092, "score": 2, "case": 2, "speed_m_s": 0.10241}
 {"event": "landing", "t": 72.116, "score": 2, "damage_pct": 0.6499, "case": 2, "speed_m_s": 0.10241, "impulse_ns": 0.037411, "mass_kg": 0.372}
 {"event": "delivered", "t": 72.35, "score": 3, "damage_pct": 0.6499, "vibration_pct": 0.6409, "handling_pct": 0.009, "strike_pct": 0.0, "station": 2, "case": 2, "xyz_m": [29.561, -0.733, 0.585]}
-{"event": "route", "t": 73.44, "score": 3, "station": 3, "lane": 2, "rgbd": {"board": [[1.25, 15.8], [1.25, 35.9], [1.78, 8.6]], "rough_mm": [0, 66, 0], "bank_deg": 2.2, "center": -0.142, "crest": 4.834}, "speed": 0.81, "cruise": 0.91, "balance": true, "load_kg": 0.749}
+{"event": "route", "t": 73.44, "score": 3, "station": 3, "lane": 2, "rgbd": {"board": [[1.26, 36.6], [1.24, 5.2], [1.78, 8.6]], "rough_mm": [67, 0, 0], "bank_deg": 2.2, "center": -0.142, "crest": 4.834}, "speed": 0.81, "cruise": 0.91, "balance": true, "load_kg": 0.749}
 {"event": "passed", "t": 83.18, "score": 3, "station": 3, "y_m": -1.361}
 {"event": "dock", "t": 88.86, "score": 3, "station": 3, "in_bay": true, "distance_m": 42.753, "xy_m": [39.886, 0.057]}
 {"event": "press", "t": 89.16, "score": 3, "station": 3, "in_bay": true, "travel_m": 0.0187}

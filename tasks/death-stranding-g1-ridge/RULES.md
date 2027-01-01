@@ -2,7 +2,7 @@
 
 ## Rules
 
-[The beginner guide](https://kojimaproductions.jp/en/death-stranding-directors-cut-beginners-guide) describes route planning, loads and order-specific requirements. [Eastern Region tips](https://www.kojimaproductions.jp/en/DSTips) describe terrain, impacts, damage to contents and delivery terminals. The [trophy guide](https://www.playstationtrophies.org/game/death-stranding/guide/) distinguishes condition orders from quantity and speed challenges. We did not run a game build. No numerical damage formula, order layout, grade threshold or timing below is attributed to the commercial game.
+[The beginner guide](https://kojimaproductions.jp/en/death-stranding-directors-cut-beginners-guide) describes route planning, loads and order-specific requirements. [Eastern Region tips](https://www.kojimaproductions.jp/en/DSTips) describe terrain, impacts, damage to contents and delivery terminals. The latter guide states, “The condition of your cargo will primarily affect your delivery rating.” This supports a rating effect. We chose the 10% per-case threshold and the requirement that all five cases qualify for this benchmark. We did not run a game build. No numerical damage formula, order layout, grade threshold or timing below is attributed to the commercial game.
 
 | Source mechanic | Event and adaptation | Reason |
 |---|---|---|
@@ -11,7 +11,7 @@
 | Protect contents, Eastern Region tips | Integrate strikes, travel vibration and landing shocks separately. | A continuous measured proxy for impacts |
 | Avoid falls, beginner guide | A fall or leaving the trail ends the trial. | Prevent bypasses and end unsafe attempts |
 | Use delivery terminals, Eastern Region tips | The left hand moves the switch, authorizing a powered transfer. A parcel must settle on the matching pad. | Separate authorization from the actual arrival of goods |
-| Order condition, developer and trophy guides | Count parcels that arrive with damage at or below 10%. All five must qualify. | A strict, repeatable test of careful handling |
+| Cargo condition affects the rating, Eastern Region tips | Our pass/fail rule requires all five deliveries with at most 10% damage each. | A strict, repeatable test of careful handling |
 
 ## Kept, changed, left out
 
@@ -40,7 +40,7 @@ The following numbers are benchmark choices. [Development notes](NOTES.md) descr
 | Dispatch | The fifth case starts at 0.872 m on a 92 mm wide table. Each palm must exert over 0.5 N normal force for 200 ms continuously while the center is above 0.957 m. Require a latch error below 9 mm and squared orientation quaternion dot product above 0.995. Only then can the rack restraint engage. Stop after 4.9 s without capture. The table slides clear during stow. |
 | Load | Five free bodies of 0.32–0.46 kg each at 144 mm spacing. After loading, each is held on a carriage by a releasable weld. A 0.28 kg frame and ten 16 g slider bodies form the rack. Two harness hinges have ±0.11 rad limits, 96 N m/rad stiffness and 4.6 N m s/rad damping. |
 | Terrain | Five 10 m legs. Three lanes spaced 1.16 m apart shift together by up to 0.18 m on each ridge. Runs are 1.55 m each way except the final 1.32 m ascent and 1.78 m descent. Rise reaches 0.53 m. Shale slabs add 9–22 mm. Bank angles on legs 3–5 are 0.022–0.052 rad in either direction. The narrow span is 0.74 m wide. |
-| Route | First two center openings are 1.362–1.375 m. Two openings on leg four are 1.19–1.26 m. Keep 7 cm over nominal load height. Minimize 2.32 for a lateral excursion plus squared grade in units of six percentage points and squared roughness in units of 20 mm. The losing plan drops only the clearance filter. |
+| Route | First two center openings are 1.362–1.375 m. On leg four the direct ramp rises 0.055–0.085 m under a 1.19–1.26 m vane. A side ramp rises 0.052 m more with 1.64–1.80 m clearance. The rocky side has a low vane. Head contact is logged once per vane and carries no direct cargo penalty. Keep 7 cm over nominal load height. Minimize 2.32 for a lateral excursion plus squared grade in units of six percentage points and squared roughness in units of 20 mm. The losing plan drops only the clearance filter. |
 | Gait | Cruise at a commanded 0.91 m/s. Within 2 m of each crest use max(0.77, 0.87 − 0.05 × risk) m/s. Risk sums absolute bank in degrees divided by three, roughness in mm divided by 20, load in kg divided by two, and one for width below 0.8 m. Extra waist feedback targets roll and pitch with gain 0.22 and a ±0.045 rad correction limit. |
 | Switch | Dock within 0.35 m longitudinally and 0.24 m laterally. Require switch displacement of 10 mm for 40 ms with left hand contact at trigger. Permit gaps up to 24 ms while travel persists. |
 | Transfer | Raise the top parcel by a nominal 39 mm, extend the rail 0.795 m rightward, descend and brake near the 0.52 m platform. Position servos have gain 1800 N/m and ±45 N limits. First receiver contact opens the tie. In the early-release experiment the latch opens after extension. Gravity and contact determine the landing. No parcel pose is set during a trial. |

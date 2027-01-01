@@ -1,6 +1,6 @@
 # V5 · River crossing study
 
-This is a single scene for visual review. The graded environment, controller, sensors and V4 recordings remain unchanged. Blender Cycles uses the MuJoCo poses and camera intrinsics offline. Its shaded image is distinct from the unlit RGB-D sample used for route selection. The offline scene covers the crossing and its surroundings only. Stations and later legs have no visual models in this study.
+This is a single scene for visual review. The offline artwork does not change collision geometry or the planning input. V5 changes the fourth pass downstream of this bridge. Blender Cycles uses the MuJoCo poses and camera intrinsics offline. Its shaded image is distinct from the unlit RGB-D sample used for route selection. The offline scene covers the crossing and its surroundings only. Stations and later legs have no visual models in this study.
 
 - **Full-load probe** starts a preloaded G1 at 20.45 m in the seed-zero course, then follows the same sensor estimator and walking network. The shorter run has no delivery score. The G1 carries five cases throughout. The script takes the right-hand path based on the measured grade. The two V4 reference images use the same pose as the V5 images at sample 195.
 - **Formal replay** uses the actual winning seed-zero recording at 56.35 s. Two cases have already been delivered. Three remain on the rack. The `eyes` picture uses the head camera pose at that instant.

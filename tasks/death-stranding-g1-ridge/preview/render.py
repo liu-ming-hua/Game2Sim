@@ -20,7 +20,7 @@ from preview.valley import ravine
 def state(formal):
     if not formal:
         return np.load(OUT / "probe.npz")["qpos"]
-    with gzip.open("recordings/v4/win-0.jsonl.gz") as log:
+    with gzip.open("recordings/v5/win-0.jsonl.gz") as log:
         return np.array([r["qpos"] for r in map(json.loads, log) if 54 <= r["t"] <= 63])
 
 
