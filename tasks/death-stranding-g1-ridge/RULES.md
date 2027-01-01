@@ -20,3 +20,17 @@ Kept the loaded journey, route choice, cargo condition and terminal interaction.
 ## Scoring, start, and end
 
 Start standing, zero deliveries. Source measure is intact items delivered, from zero to five. The additional benchmark score normalizes this to 100. Damaged goods still arrive. Turning off the condition requirement changes acceptance alone and preserves the damage trace. Walking away without confirming earns nothing. A 100 s simulator guard is the only timeout. The original order has no reproduced clock. Leaving the test area or falling is forbidden. No other characters.
+
+## Parameters and counterfactuals
+
+These numbers are design choices calibrated in [the development notes](NOTES.md). No timings are borrowed from a game recording.
+
+| Mechanism | Physical event or boundary |
+|---|---|
+| Rack | Five 0.35 kg cases, each with a 12 mm fore-aft travel limit in either direction, 450 N/m stiffness and 6 N s/m damping. A 0.28 kg frame transmits the loads to the articulated torso. |
+| Trail | The depot is 26 m forward. Seventeen raised slabs vary from 9 to 26 mm. The four portals each have one gap at least 1.72 m high. Low gaps vary from 1.365 to 1.390 m. The swinging entrance rail is pushed by walking contact. |
+| Shock indicator | Integrate normal contact force at every physics step for each case and overhead vane separately. Reset the integral on separation. At 0.012 N s or more, count damage once per case. Contact with the supporting frame does not count. |
+| Dock | Every case center must be in the receiving zone, 25.15–26.30 m along the trail and within 0.5 m of the centerline. Require left hand contact and at least 10 mm of switch travel for 40 continuous ms. |
+| Failures | Pelvis below 0.51 m or its up-axis vertical component below 0.55 counts as a fall. Lateral deviation over 1.87 m leaves the trail. Returning early abandons a run. Stopping at the depot without the receipt is unconfirmed. |
+
+The win chooses the largest posted gap at each portal. The loss takes the shortest center route. The condition ablation accepts damaged goods without changing their score. The shortcut stops at the depot, and turning off the terminal rule accepts delivery there. The two-second idle policy tests the entry point separately. All plans use the same controller. The source measure is the count of intact deliveries for this adapted order, not a reproduction of the commercial game's rank formula.
