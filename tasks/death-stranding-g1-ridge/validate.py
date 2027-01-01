@@ -58,7 +58,7 @@ def main():
                 "dt",
                 "end",
                 "completed",
-                "intact",
+                "accepted",
                 "seconds",
             ]
         )

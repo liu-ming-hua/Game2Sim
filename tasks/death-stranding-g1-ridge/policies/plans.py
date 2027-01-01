@@ -1,16 +1,34 @@
-"""All plans share the public map and physical tools."""
+"""Choose among climbable routes with the same delivery skills."""
+
+
+def choose(board, height, straight):
+    choices = []
+    for lane, (gap, grade) in enumerate(board):
+        if not straight and gap < height + 0.07:
+            continue
+        # Penalize high gradients. A metre of extra lateral travel costs time.
+        effort = abs(1 - lane) * 2.32 + (grade / 6) ** 2
+        choices.append((effort, lane))
+    return min(choices)[1]
 
 
 def deliver(robot, straight=False, skip=False):
-    for heights in robot.map:
+    while not robot.done:
+        lane = choose(
+            robot.board,
+            robot.height,
+            straight,
+        )
+        robot.cross(lane)
         if robot.done:
             return
-        # A posted cross-section shows three clearances in left, center, right order.
-        robot.cross(1 if straight else heights.index(max(heights)))
-    if not robot.done:
         robot.dock()
-    if not robot.done and not skip:
+        if skip and robot.station == 4:
+            robot.collect()
+            return
         robot.confirm()
+        if not robot.collect():
+            return
 
 
 def win(robot):

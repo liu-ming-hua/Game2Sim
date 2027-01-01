@@ -12,9 +12,9 @@ import numpy as np
 from env.detect import Detector
 from env.porter import Walker
 from env.rules import Game
-from env.scene import DOCK, LANES, layout, scene
+from env.scene import LANES, RUN, STOPS, layout, scene
 
-LOGS = Path(__file__).resolve().parents[1] / "recordings"
+LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v2"
 
 
 class Trip:
@@ -29,6 +29,7 @@ class Trip:
         self.log = log
         self.written = 0
         self.n = 0
+        self.distance = 0.0
         self.dt = dt
         self.action = "start"
         self.command = [0, 0, 0]
@@ -36,7 +37,12 @@ class Trip:
         self.cases = {self.m.geom(f"box{i}").id: i for i in range(5)}
         self.rail = self.m.geom("rail").id
         self.hand = self.m.geom("left_hand_collision").id
-        self.button = self.m.geom("receipt").id
+        self.buttons = [self.m.geom(f"receipt{i}").id for i in range(5)]
+        self.mats = [self.m.geom(f"mat{i}").id for i in range(5)]
+        self.switches = [self.m.joint(f"switch{i}").qposadr[0] for i in range(5)]
+        self.bodies = [self.m.body(f"case{i}").id for i in range(5)]
+        self.rack = self.m.body("rack").id
+        self.first_case = min(self.cases)
         self.flaps = {
             i: self.m.geom(i).name
             for i in range(self.m.ngeom)
@@ -66,17 +72,17 @@ class Trip:
             "points": d.contact.pos.round(5).tolist(),
             "events": self.game.events[self.written :],
             "score": self.game.score,
-            "damaged": sorted(self.game.damaged),
+            "damage": list(self.game.damage),
+            "station": self.game.station,
+            "ties": d.eq_active.tolist(),
+            "wrench": d.xfrc_applied[self.bodies].tolist(),
         }
         self.written = len(self.game.events)
         self.log.write(json.dumps(row, separators=(",", ":")) + "\n")
 
     def in_bay(self):
-        return all(
-            DOCK - 0.85 <= self.d.geom_xpos[i, 0] <= DOCK + 0.3
-            and abs(self.d.geom_xpos[i, 1]) < 0.5
-            for i in self.cases
-        )
+        x, y = self.d.qpos[:2]
+        return bool(abs(x - STOPS[self.game.station]) < 0.35 and abs(y) < 0.24)
 
     def physics(self):
         d, m, g = self.d, self.m, self.game
@@ -88,12 +94,14 @@ class Trip:
             g.happen("fall")
         elif abs(d.qpos[1]) > 1.87:
             g.happen("off_trail")
-        hand = False
+        if g.over:
+            return
+        i = g.station
         forces = {}
+        hand = on_mat = False
         pairs = d.contact.geom
-        # The trailing bodies are the gate, overhead flaps and terminal.
         for k in np.flatnonzero(
-            (pairs[:, 0] >= self.rail) | (pairs[:, 1] >= self.rail)
+            (pairs[:, 0] >= self.first_case) | (pairs[:, 1] >= self.first_case)
         ):
             a, b = sorted(pairs[k])
             if a in self.cases and b in self.flaps:
@@ -103,15 +111,39 @@ class Trip:
             if b == self.rail and not self.gate:
                 self.gate = True
                 g.tell("push_gate", link=m.geom(a).name)
-            if (a, b) == (self.hand, self.button):
+            if (a, b) == (self.hand, self.buttons[i]):
                 hand = True
-        damage, pressed = self.detector.step(self.dt, forces, hand, d.qpos[-1])
-        for (i, obstacle), impulse in damage:
-            g.happen("impact", case=i, obstacle=obstacle, impulse_ns=round(impulse, 5))
-        if pressed:
+            if a == self.mats[i] and self.cases.get(b) == g.parcel:
+                on_mat = True
+        for (case, obstacle), impulse in self.detector.impacts(self.dt, forces):
             g.happen(
-                "press", in_bay=self.in_bay(), travel_m=round(float(d.qpos[-1]), 4)
+                "impact", case=case, obstacle=obstacle, impulse_ns=round(impulse, 6)
             )
+        if g.arrived and not g.released:
+            travel = float(d.qpos[self.switches[i]])
+            if self.detector.press(self.dt, hand, travel):
+                g.happen(
+                    "press", station=i, in_bay=self.in_bay(), travel_m=round(travel, 4)
+                )
+        if g.released and not d.eq_active[g.parcel]:
+            body = self.bodies[g.parcel]
+            x, y, _z = d.xpos[body]
+            inside = abs(x - STOPS[i] + 1.39) < 0.70 and abs(y) < 0.65
+            velocity = d.cvel[body]
+            if self.detector.settled(
+                self.dt,
+                on_mat,
+                inside,
+                np.linalg.norm(velocity[3:]),
+                np.linalg.norm(velocity[:3]),
+            ):
+                g.happen(
+                    "settled",
+                    station=i,
+                    case=g.parcel,
+                    xyz_m=d.xpos[body].round(3).tolist(),
+                )
+                self.detector = Detector()
         if self.n % round(0.05 / self.dt) == 0 or (
             self.log is not None and self.written < len(g.events)
         ):
@@ -122,23 +154,36 @@ class Trip:
             return
         self.action = action
         self.command = list(map(float, v))
+        start = self.d.qpos[:2].copy()
         self.walker.drive(v, self.physics, reach)
+        self.distance += float(np.linalg.norm(self.d.qpos[:2] - start))
 
 
 class Tools:
     def __init__(self, trip):
         self._trip = trip
-        self._i = 0
-        self._last = (2.4, 0.0)
+        self._crossed = False
 
     @property
     def done(self):
         return self._trip.game.over
 
     @property
-    def map(self):
+    def station(self):
+        return self._trip.game.station
+
+    @property
+    def height(self):
+        return round(max(1.34, 1.55 - 0.144 * self.station), 2)
+
+    @property
+    def board(self):
+        plan = self._trip.plan
+        i = self.station
+        gaps = plan["portals"][i][1] if i < len(plan["portals"]) else [9.99] * 3
         return tuple(
-            tuple(round(z, 2) for z in h) for _, h in self._trip.plan["portals"]
+            (round(h, 2), round(100 * r / RUN, 1))
+            for h, r in zip(gaps, plan["paths"][i][1])
         )
 
     def observe(self):
@@ -147,13 +192,13 @@ class Tools:
             from env.look import View
 
             t.renderer = View(t.seed)
-        t.renderer.update(t.d.qpos, t.game.damaged)
+        t.renderer.update(t.d.qpos, t.game.damage)
         return {
             "rgb": t.renderer.eyes(),
-            "clearances": self.map,
-            "next": self._i,
-            "stack_m": 1.55,
-            "damaged": sorted(t.game.damaged),
+            "board": self.board if not self.done else (),
+            "station": self.station,
+            "height_m": self.height,
+            "damage_pct": list(t.game.damage),
             "seconds": round(t.game.seconds, 3),
             "score": t.game.score,
             "done": self.done,
@@ -171,9 +216,8 @@ class Tools:
         xs, ys = zip(*path)
         while not self.done and d.qpos[0] < finish:
             x, y = d.qpos[:2]
-            vx = min(0.67, max(0.2, (DOCK - x) * 0.9))
-            yd = np.interp(x + 0.58, xs, ys)
-            vy = np.clip(1.7 * (yd - y), -0.58, 0.58)
+            vx = min(0.91, max(0.22, (STOPS[self.station] - x) * 0.9))
+            vy = np.clip(1.7 * (np.interp(x + 0.56, xs, ys) - y), -0.62, 0.62)
             yaw = math.atan2(d.xmat[1, 3], d.xmat[1, 0])
             c, s = math.cos(yaw), math.sin(yaw)
             t.move(
@@ -181,37 +225,90 @@ class Tools:
             )
 
     def cross(self, lane):
-        if self._i >= 4 or lane not in range(3):
-            raise ValueError("choose a lane at the next portal")
+        if self._crossed or lane not in range(3):
+            raise ValueError("choose one lane for the next ridge")
         t = self._trip
-        x = t.plan["portals"][self._i][0]
+        x = t.plan["paths"][self.station][0]
         y = LANES[lane]
-        t.game.tell("route", portal=self._i, lane=lane)
+        start = STOPS[self.station] - 10
+        t.game.tell(
+            "route",
+            station=self.station,
+            lane=lane,
+            load_kg=round(sum(t.plan["masses"][: 5 - self.station]), 3),
+        )
         self._follow(
-            [self._last, (x - 1, y), (x + 1, y)], x + 0.65, "cross_" + str(lane)
+            [
+                (start + (1.45 if not self.station else 0.8), 0),
+                (x - 1.75, y),
+                (x + 1.75, y),
+            ],
+            x + 1.6,
+            f"cross_{lane}",
         )
         if not self.done:
-            t.game.tell("passed", portal=self._i, y_m=round(float(t.d.qpos[1]), 3))
-            self._last = (x + 1, y)
-            self._i += 1
+            self._crossed = True
+            t.game.tell(
+                "passed", station=self.station, y_m=round(float(t.d.qpos[1]), 3)
+            )
 
     def dock(self):
-        if self._i != 4:
-            raise ValueError("cross all four portals before docking")
-        self._follow([self._last, (DOCK - 1, 0), (DOCK, 0)], DOCK - 0.14, "approach")
-        self.wait(1.0)
+        if not self._crossed:
+            raise ValueError("cross before docking")
+        t = self._trip
+        stop = STOPS[self.station]
+        self._follow(
+            [(t.d.qpos[0], t.d.qpos[1]), (stop - 1.4, 0), (stop, 0)],
+            stop - 0.13,
+            "approach",
+        )
+        self.wait(0.9)
         if not self.done:
-            self._trip.game.happen("dock", in_bay=self._trip.in_bay())
+            t.game.happen(
+                "dock",
+                station=self.station,
+                in_bay=t.in_bay(),
+                distance_m=round(t.distance, 3),
+                xy_m=t.d.qpos[:2].round(3).tolist(),
+            )
 
     def confirm(self):
-        for j in range(95):
-            if self.done:
+        t = self._trip
+        self._reach = 0.0
+        for j in range(61):
+            if self.done or t.game.released:
                 return
-            self._trip.move("confirm", reach=min(1, j / 45))
+            self._reach = min(1, j / 45)
+            t.move("confirm", reach=self._reach)
+
+    def collect(self):
+        t = self._trip
+        g = t.game
+        if self.done or not g.released:
+            return False
+        i = g.station
+        body = t.bodies[g.parcel]
+        t.d.eq_active[g.parcel] = 0
+        # A short powered push from the rack and its equal reaction.
+        force = np.array([-31.0, 0.0, 27.0]) * t.m.body_mass[body]
+        for k in range(105):
+            if k < 3:
+                t.d.xfrc_applied[body, :3] = force
+                t.d.xfrc_applied[t.rack, :3] = -force
+            else:
+                t.d.xfrc_applied[:] = 0
+            t.move("unload", reach=max(0.0, getattr(self, "_reach", 0.0) - k / 17))
+            if self.done or g.station != i:
+                break
+        t.d.xfrc_applied[:] = 0
+        self._crossed = False
+        if g.station == i and not self.done:
+            g.happen("missed_pad", xyz_m=t.d.xpos[body].round(3).tolist())
+        return g.station != i
 
 
 def play(policy, seed, off=(), dt=0.002, record=True):
-    LOGS.mkdir(exist_ok=True)
+    LOGS.mkdir(parents=True, exist_ok=True)
     name = "-".join([policy.__name__, *sorted(off), str(seed)])
     if Path(name).name != name:
         raise ValueError("expected a simple trial name")
@@ -240,8 +337,10 @@ def play(policy, seed, off=(), dt=0.002, record=True):
             "timed_out": g.timed_out,
             "seconds": g.seconds,
             "source_score": g.score,
-            "benchmark_score": 20 * g.score,
+            "benchmark_score": round(
+                sum(100 - dmg for dmg in g.damage[5 - g.station :]) / 5, 3
+            ),
             "start": trip.start,
             "events": g.events,
-            "notes": "ridge v1",
+            "notes": "ridge v2",
         }

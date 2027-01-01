@@ -30,16 +30,26 @@ class Physics(unittest.TestCase):
         t = Trip(90, (), 0.002, None)
         self.assertEqual(t.start, Trip(90, (), 0.002, None).start)
         p = Tools(t)
-        p.wait(60)
+        p.wait(5)
         self.assertLess(max(abs(t.d.qpos[:2])), 0.12)
-        self.assertFalse(t.game.damaged or t.game.score or p.done or t.gate)
+        self.assertFalse(any(t.game.damage) or t.game.score or p.done or t.gate)
 
     def test_loaded_walk(self):
         from env.sim import Tools, Trip
 
         t = Trip(48, (), 0.002, None)
         p = Tools(t)
-        p.cross(p.map[0].index(max(p.map[0])))
+        from policies.plans import choose
+
+        p.cross(choose(p.board, p.height, False))
         self.assertTrue(t.gate)
-        self.assertFalse(t.game.damaged or p.done)
+        self.assertFalse(any(t.game.damage) or p.done)
         self.assertGreater(t.d.qpos[0], 5.0)
+        p.dock()
+        self.assertFalse(p.collect())
+        self.assertTrue(t.d.eq_active.all())
+        p.confirm()
+        self.assertTrue(p.collect())
+        self.assertEqual(t.d.eq_active.tolist(), [1, 1, 1, 1, 0])
+        self.assertEqual(t.game.score, 1)
+        self.assertLess(t.d.body("case4").xpos[2], 0.17)

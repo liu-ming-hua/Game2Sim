@@ -1,15 +1,11 @@
-"""Condition order. A switch or a collision is a detector event, never a plan name."""
+"""A depot accepts a distinct parcel only after release and settling."""
 
+COUNT = 5
+LIMIT = 150
+TOLERANCE = 10.0
 RULES = {
-    "condition": "All five cases must pass the undamaged order.",
-    "terminal": "Arrival must be acknowledged by the hand-operated terminal.",
-}
-NUMBERS = {
-    "count": (None, 5, "cases", "own order"),
-    "limit": (None, 100, "s", "own runaway guard"),
-    "impulse": (None, 0.012, "N s", "own threshold for a broken shock indicator"),
-    "press": (None, 0.01, "m", "own physical terminal"),
-    "dwell": (None, 0.04, "s", "own debounce"),
+    "condition": "Each delivered parcel must have at most 10% damage.",
+    "terminal": "A physical hand press is needed to open the active tie.",
 }
 
 
@@ -19,53 +15,78 @@ class Game:
         if self.off - RULES.keys():
             raise ValueError("unknown rule")
         self.over = self.completed = self.timed_out = False
-        self.damaged = set()
         self.seconds = 0.0
         self.score = 0
         self.events = []
-        self.arrived = False
+        self.damage = [0.0] * COUNT
+        self.station = 0
+        self.arrived = self.released = False
+
+    @property
+    def parcel(self):
+        return COUNT - 1 - self.station
 
     def tell(self, event, **facts):
         self.events.append(
-            {"event": event, "t": round(self.seconds, 4), "score": self.score, **facts}
+            dict(event=event, t=round(self.seconds, 4), score=self.score, **facts)
         )
 
     def tick(self, dt):
         if not self.over:
             self.seconds += dt
-            if self.seconds >= NUMBERS["limit"][1] - 1e-8:
+            if self.seconds >= LIMIT - 1e-8:
                 self.happen("watchdog")
 
     def happen(self, event, **facts):
         if self.over:
             return
-        if event == "impact":
-            i = facts["case"]
-            if i in self.damaged:
-                return
-            self.damaged.add(i)
-            self.tell(event, **facts)
-        elif event in ("fall", "off_trail", "watchdog", "unconfirmed", "abandoned"):
+        if event in (
+            "fall",
+            "off_trail",
+            "watchdog",
+            "unconfirmed",
+            "abandoned",
+            "missed_pad",
+        ):
             self.over = True
             self.timed_out = event == "watchdog"
             self.tell(event, **facts)
-        elif event in ("dock", "press"):
-            self.arrived = bool(facts["in_bay"])
-            self.tell(event, **facts)
-            if not self.arrived:
+        elif event == "impact":
+            i = facts["case"]
+            if not 0 <= i <= self.parcel:
                 return
-            if event == "dock" and "terminal" not in self.off:
-                return
-            for i in range(NUMBERS["count"][1]):
-                intact = i not in self.damaged
-                if intact:
-                    self.score += 1
-                self.tell("delivered", case=i, intact=intact)
-            self.completed = not self.damaged or "condition" in self.off
-            self.over = True
-            self.tell(
-                "order_complete" if self.completed else "condition_failed",
-                damaged=sorted(self.damaged),
+            self.damage[i] = round(
+                min(100.0, self.damage[i] + facts["impulse_ns"] * 120), 3
             )
+            self.tell(event, damage_pct=self.damage[i], **facts)
+        elif event in ("dock", "press"):
+            if self.released or facts["station"] != self.station or not facts["in_bay"]:
+                return
+            if event == "press" and not self.arrived:
+                return
+            self.arrived = True
+            self.tell(event, **facts)
+            if event == "press" or "terminal" in self.off:
+                self.released = True
+                self.tell("release", case=self.parcel, station=self.station)
+        elif event == "settled":
+            if (
+                not self.released
+                or facts["station"] != self.station
+                or facts["case"] != self.parcel
+            ):
+                return
+            damage = self.damage[self.parcel]
+            self.score += int(damage <= TOLERANCE)
+            self.tell("delivered", damage_pct=damage, **facts)
+            self.station += 1
+            self.arrived = self.released = False
+            if self.station == COUNT:
+                self.completed = self.score == COUNT or "condition" in self.off
+                self.over = True
+                self.tell(
+                    "order_complete" if self.completed else "condition_failed",
+                    damage_pct=list(self.damage),
+                )
         else:
             raise ValueError(event)

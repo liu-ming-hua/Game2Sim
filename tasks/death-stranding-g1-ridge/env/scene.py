@@ -1,55 +1,70 @@
-"""Ridge geometry. Layout generation does not require a physics installation."""
+"""A five-stop ridge. Layout generation needs only the standard library."""
 
+from math import atan, cos, sin
 from random import Random
 from xml.etree.ElementTree import SubElement as add
 
-LANES = (1.2, 0.0, -1.2)
-DOCK = 26.0
-PANEL = DOCK + 0.23
-GATE = 1.8
+LANES = (1.16, 0.0, -1.16)
+STOPS = (10.0, 20.0, 30.0, 40.0, 50.0)
+DOCK = STOPS[-1]
+GATE = 1.2
+RUN = 1.55
 
 
 def layout(seed):
     rng = Random(seed)
-    order = [0, 2, 1, rng.choice([0, 2])]
-    rng.shuffle(order)
+    masses = [round(rng.uniform(0.32, 0.46), 3) for _ in STOPS]
+    paths = []
     portals = []
-    for i, free in enumerate(order):
-        x = round(5.7 + 5.35 * i + rng.uniform(-0.24, 0.24), 3)
-        heights = [
-            round(rng.uniform(1.72, 1.88) if j == free else rng.uniform(1.365, 1.39), 3)
-            for j in range(3)
-        ]
-        portals.append((x, heights))
-    steps = [
-        (
-            round(2.9 + j * 1.31 + rng.uniform(-0.16, 0.16), 3),
-            round(rng.uniform(0.009, 0.026), 3),
-            round(rng.uniform(0.18, 0.38), 3),
-        )
-        for j in range(17)
+    for i, stop in enumerate(STOPS):
+        x = round(stop - 5 + rng.uniform(-0.15, 0.15), 3)
+        safe = rng.choice([0, 2])
+        # A steep exposed path, a gentler switchback and a direct trail.
+        rises = [round(rng.uniform(0.36, 0.51), 3)] * 3
+        rises[1] = round(rng.uniform(0.055, 0.085) + i * 0.012, 3)
+        rises[safe] = round(rng.uniform(0.065, 0.095) + i * 0.014, 3)
+        if i >= 2:
+            rises[1] = round(rng.uniform(0.38, 0.53), 3)
+            rises[2 - safe] = round(rng.uniform(0.17, 0.25), 3)
+        if i < 2:
+            heights = [1.91] * 3
+            heights[1] = round(rng.uniform(1.362, 1.375), 3)
+            heights[safe] = round(rng.uniform(1.66, 1.78), 3)
+            portals.append((x, heights))
+        paths.append((x, rises))
+    # Move the easiest pass into the middle on some of the open ridges.
+    for x, rises in paths[2:]:
+        if rng.random() < 0.38:
+            easiest = rises.index(min(rises))
+            rises[1], rises[easiest] = rises[easiest], rises[1]
+    banks = [0, 0] + [
+        round(rng.choice([-1, 1]) * rng.uniform(0.022, 0.052), 4) for _ in range(3)
     ]
-    return {"version": 1, "portals": portals, "steps": steps}
+    return {
+        "version": 2,
+        "paths": paths,
+        "portals": portals,
+        "masses": masses,
+        "banks": banks,
+    }
 
 
 def describe(seed):
     plan = layout(seed)
     problems = []
-    xs = [x for x, _ in plan["portals"]]
-    clearance = min(max(h) for _, h in plan["portals"])
-    if min(b - a for a, b in zip(xs, xs[1:])) < 4.7:
-        problems.append("too little space to change lanes")
-    if clearance < 1.65 or any(
-        sum(z > 1.6 for z in h) != 1 for _, h in plan["portals"]
-    ):
-        problems.append("bad overhead clearance")
-    steps = plan["steps"]
-    if any(x + w >= x2 - w2 for (x, _, w), (x2, _, w2) in zip(steps, steps[1:])):
-        problems.append("overlapping stone slabs")
+    for i, (x, rises) in enumerate(plan["paths"]):
+        if abs(STOPS[i] - 5 - x) > 0.25:
+            problems.append("short approach")
+        if not any(
+            r <= 0.16 and (i >= 2 or plan["portals"][i][1][j] >= 1.6)
+            for j, r in enumerate(rises)
+        ):
+            problems.append("no gentle full-height route")
     return {
         "objects": 5,
-        "clearance_m": clearance,
-        "rise_m": max(h for _, h, _ in steps),
+        "load_kg": round(sum(plan["masses"]), 3),
+        "max_bank": max(map(abs, plan["banks"])),
+        "max_rise_m": max(max(r) for _, r in plan["paths"]),
         "layout": plan,
         "problems": problems,
     }
@@ -58,20 +73,36 @@ def describe(seed):
 def scene(seed):
     from env.porter import pack_xml
 
-    xml = pack_xml()
-    world = xml.find("worldbody")
     plan = layout(seed)
-    for i, (x, h, w) in enumerate(plan["steps"]):
-        add(
-            world,
-            "geom",
-            type="box",
-            name=f"rock{i}",
-            size=f"{w} 1.98 .06",
-            pos=f"{x} 0 {h - 0.06}",
-            rgba=".46 .44 .39 1",
-        )
-    gate = add(world, "body", name="gate", pos=f"{GATE} -1.0 .97")
+    xml = pack_xml(plan["masses"])
+    world = xml.find("worldbody")
+    for i, (x, rises) in enumerate(plan["paths"]):
+        for j, (y, h) in enumerate(zip(LANES, rises)):
+            for s in (-1, 1):
+                angle = s * atan(h / RUN)
+                add(
+                    world,
+                    "geom",
+                    type="box",
+                    name=f"hill{i}_{j}_{s}",
+                    size=f"{RUN / 2 / cos(angle)} .579 .045",
+                    pos=f"{x + s * RUN / 2 + 0.045 * sin(angle)} {y} {h / 2 - 0.045 * cos(angle)}",
+                    euler=f"{plan['banks'][i]} {angle} 0",
+                    rgba=".44 .43 .38 1",
+                )
+            if h > 0.3:
+                for k in (-1, 1):
+                    add(
+                        world,
+                        "geom",
+                        name=f"stone{i}_{j}_{k}",
+                        type="box",
+                        size=".23 .42 .12",
+                        pos=f"{x + k * 0.71} {y - k * 0.09} {h * 0.5}",
+                        euler=f".08 {k * 0.22} .16",
+                        rgba=".32 .37 .36 1",
+                    )
+    gate = add(world, "body", name="gate", pos=f"{GATE} -1 .97")
     add(
         gate,
         "joint",
@@ -95,7 +126,8 @@ def scene(seed):
     for i, (x, heights) in enumerate(plan["portals"]):
         for j, (y, h) in enumerate(zip(LANES, heights)):
             name = f"flap{i}_{j}"
-            body = add(world, "body", name=name, pos=f"{x} {y} 2.05")
+            pivot = 2.12 + plan["paths"][i][1][j]
+            body = add(world, "body", name=name, pos=f"{x} {y} {pivot}")
             add(
                 body,
                 "joint",
@@ -104,35 +136,47 @@ def scene(seed):
                 damping=".05",
                 stiffness=".12",
             )
-            length = 2.05 - h
+            half = (2.12 - h) / 2
             add(
                 body,
                 "geom",
                 name=name,
                 type="box",
-                size=f".022 .585 {length / 2}",
-                pos=f"0 0 {-length / 2}",
+                size=f".022 .56 {half}",
+                pos=f"0 0 {-half}",
                 mass=".26",
                 rgba=".7 .36 .12 1",
             )
-    panel = add(world, "body", name="terminal", pos=f"{PANEL} .2 .91")
-    add(
-        panel,
-        "joint",
-        name="switch",
-        type="slide",
-        axis="1 0 0",
-        range="0 .29",
-        damping="2",
-        stiffness="15",
-    )
-    add(
-        panel,
-        "geom",
-        name="receipt",
-        type="box",
-        size=".015 .24 .18",
-        mass=".11",
-        rgba=".03 .72 .68 1",
-    )
+    for i, x in enumerate(STOPS):
+        add(
+            world,
+            "geom",
+            name=f"mat{i}",
+            type="box",
+            size=".70 .65 .018",
+            pos=f"{x - 1.39} 0 -.015",
+            rgba=".07 .39 .42 1",
+            priority="1",
+            solref=".012 1",
+        )
+        panel = add(world, "body", name=f"terminal{i}", pos=f"{x + 0.11} .329 .78")
+        add(
+            panel,
+            "joint",
+            name=f"switch{i}",
+            type="slide",
+            axis="0 1 0",
+            range="0 .32",
+            damping="2",
+            stiffness="15",
+        )
+        add(
+            panel,
+            "geom",
+            name=f"receipt{i}",
+            type="box",
+            size=".22 .015 .19",
+            mass=".11",
+            rgba=".03 .72 .68 1",
+        )
     return xml

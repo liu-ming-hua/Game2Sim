@@ -40,7 +40,7 @@ def controller():
     return (s, names, *arrays)
 
 
-def pack_xml(mass=0.35):
+def pack_xml(masses):
     xml = ET.parse(MODEL).getroot()
     xml.find("compiler").set("meshdir", str(MODEL.parent / "assets"))
     world = xml.find("worldbody")
@@ -63,23 +63,16 @@ def pack_xml(mass=0.35):
         "geom",
         name="frame",
         type="box",
-        size=".012 .122 .247",
+        size=".012 .122 .235",
         pos="0 0 .19",
         mass=".28",
         rgba=".10 .16 .18 1",
     )
-    for i in range(5):
-        case = add(pack, "body", name=f"case{i}", pos=f"-.112 0 {i * 0.144}")
-        add(
-            case,
-            "joint",
-            name=f"strap{i}",
-            type="slide",
-            axis="1 0 0",
-            range="-.012 .012",
-            stiffness="450",
-            damping="6",
-        )
+    ties = add(xml, "equality")
+    for i, mass in enumerate(masses):
+        # Each payload is a free body. Opening a tie removes only its constraint.
+        case = add(world, "body", name=f"case{i}")
+        add(case, "freejoint", name=f"parcel{i}")
         add(
             case,
             "geom",
@@ -88,6 +81,17 @@ def pack_xml(mass=0.35):
             size=".084 .137 .065",
             mass=str(mass),
             rgba=".89 .48 .06 1",
+            friction="1 .01 .005",
+        )
+        add(
+            ties,
+            "weld",
+            name=f"tie{i}",
+            body1="rack",
+            body2=f"case{i}",
+            relpose=f"-.112 0 {i * 0.144} 1 0 0 0",
+            torquescale=".18",
+            solref=".005 1",
         )
     return xml
 
@@ -107,6 +111,12 @@ class Walker:
         feet = [m.body(s + "_ankle_roll_link").id for s in ("left", "right")]
         sole = np.isin(m.geom_bodyid, feet) & (m.geom_type == mj.mjtGeom.mjGEOM_CAPSULE)
         d.qpos[2] -= (d.geom_xpos[sole, 2] - m.geom_size[sole, 0]).min()
+        mj.mj_forward(m, d)
+        rack = d.body("rack")
+        for i in range(5):
+            pose = d.joint(f"parcel{i}").qpos
+            pose[:3] = rack.xpos + rack.xmat.reshape(3, 3) @ m.eq_data[i, 3:6]
+            pose[3:] = rack.xquat
         mj.mj_forward(m, d)
         self.tick = 0
 
@@ -128,7 +138,7 @@ class Walker:
         self.last = self.net.run(None, {"obs": obs[None].astype(np.float32)})[0].ravel()
         target = self.home + self.scale * self.last
         if reach:
-            target[15:19] += reach * (np.array([-0.85, 0.42, 0, 0.56]) - target[15:19])
+            target[15:19] += reach * (np.array([-0.52, 1.03, 0, 0.72]) - target[15:19])
         for _ in range(self.substeps):
             d.ctrl[:] = self.kp * (target - d.qpos[7:36]) - self.kd * d.qvel[6:35]
             mj.mj_step(m, d)
