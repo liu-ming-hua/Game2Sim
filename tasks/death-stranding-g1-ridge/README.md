@@ -1,26 +1,25 @@
-# Ridge delivery with a Unitree G1
+# Ridge relay with a Unitree G1
 
-Carry five fragile cases past four overhead obstacles and hand-confirm the shipment at the far depot. A portal can clear the robot's head and still strike the top case. The condition order requires all five cases intact.
+Carry a tall stack over five ridges and leave one parcel at each receiver. A lane that clears the robot's head may hit its cargo, while the highest opening can lead onto rocks too steep for the loaded walker. Complete all five handovers with at most 10% damage per parcel.
 
 ## Task
 
-- [Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) covers the careful handling task in the Death Stranding catalog entry. [Rules and sources](RULES.md) describe the adaptation.
-- [liu-ming-hua](https://github.com/liu-ming-hua) selected humanoid delivery, supplied the compute and directed the benchmark. Codex assisted with implementation and evaluation.
-- Five scored sub-goals, one per case delivered intact. Three physical actions are loaded walking, pushing a swing rail and pressing the spring-loaded receipt switch by hand.
+- [Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) describes the original single-stop idea for Death Stranding. This second iteration separates the deliveries. [Rules and sources](RULES.md) explain the adaptation and its limits.
+- [liu-ming-hua](https://github.com/liu-ming-hua) selected humanoid delivery, supplied compute and directed the benchmark. Codex assisted with implementation and evaluation.
+- Five scored sub-goals require five distinct parcels to settle at five different stops. Three kinds of robot action are loaded walking, pushing a hinged entry rail and pressing a spring-loaded switch by hand. A powered rack releases the upper parcel at each stop.
 
 ## Environment
 
-MuJoCo 3.5.0 with a free-base 29-DoF G1 and five cases on compliant strap joints. Terrain heights, portal positions and the three lane clearances at each portal vary by seed. [Asset sources](ASSETS.md) include the pinned CPU locomotion policy. No model training is needed.
+MuJoCo 3.5.0 simulates a free-base 29-DoF G1 over a 50 m course. The cases begin loaded and restrained by releasable constraints. Each release changes the carried mass and center of mass. A frozen 50 Hz locomotion policy drives torque-limited joints at a 2 ms physics step. Download [the assets](ASSETS.md) on CPU. No training is needed.
 
 ### Policy interface
 
-Add a function of one argument in [policies/plans.py](policies/plans.py). Invoke it by name with `python skills/game2sim/scripts/run_trials.py tasks/death-stranding-g1-ridge --try MY_PLAN --seeds 0`. The function calls tools until `robot.done` and returns nothing. Each trial resets from its seed.
+Add a one-argument function in [policies/plans.py](policies/plans.py). Invoke it with `python skills/game2sim/scripts/run_trials.py tasks/death-stranding-g1-ridge --try MY_PLAN --seeds 0`. It calls the public tools and returns nothing. Each trial resets from its seed.
 
-- `robot.map` is a four-row clearance board, in meters rounded to centimeters, with columns left, center and right. The included plans use this public board. They have no access to the seed or a damage forecast.
-- `robot.observe()` returns head RGB at 640 × 360, the clearance board, next portal index, nominal stack height, tripped indicators, elapsed seconds, delivery score and termination. Set `MUJOCO_GL=egl` for headless RGB on a machine with EGL. Do not use private fields.
-- `robot.cross(lane)` selects 0, 1 or 2 at the next portal. Four calls take the robot through the ridge. `robot.dock()` approaches the receiving bay, `robot.confirm()` extends the left hand and `robot.wait(seconds)` holds a standing command. The clock runs inside tools and pauses during inference.
-
-A frozen 50 Hz velocity policy drives torque-limited joints at a 2 ms physics step. The controller uses odometry and route geometry to follow a chosen lane. It can fail. The free base has no motion actuator. The entry rail opens on body contact. The terrain is shallow and rough, and the cases start loaded. Crossing four portals and one terminal transaction test clearance choice and careful handling. The task does not require manipulation of five loose boxes.
+- Read `robot.station` (0–4), `robot.height` (nominal height in m) and `robot.board`. The board gives (clearance in m, uphill grade in percent) for left, center and right. A clearance of 9.99 denotes open sky. The public board is a map abstraction. It does not supply a safe route.
+- `robot.observe()` returns 640 × 360 head RGB, the same board, station, nominal height, damage percentages from bottom to top, time, score and termination. Use `MUJOCO_GL=egl` for headless RGB. The scripted plans use the board. They do not use the camera, seed or private simulator state.
+- Call `robot.cross(lane)` with 0, 1 or 2, then `robot.dock()`, `robot.confirm()` and `robot.collect()`. The last tool returns whether one parcel settled. Stop on failure or `robot.done`. Use `robot.wait(seconds)` for a standing command. The clock runs inside tools only.
+- Motion tools use odometry and known lane geometry. They can fail. The walker has no base actuator. The hand operates the station switch, and the rack pushes a parcel onto the pad. Loading and finger grasping are outside this task.
 
 ## Run it
 
@@ -42,17 +41,18 @@ python "$S/check_task.py" "$T" --strict
 <!-- results -->
 | Condition | Plan | Completed | Timeouts | Mean time (s) | Mean score of the game | Mean benchmark score |
 |---|---|---|---|---|---|---|
-| Winning plan | `win` | 16/16 | 0 | 48.52 | 5 | 100 |
-| Losing plan | `lose` | 0/16 | 0 | 48.26 | 3 | 60 |
-| Losing plan, tested rule off | `lose` | 16/16 | 0 | 48.26 | 3 | 60 |
-| Shortcut | `shortcut` | 0/16 | 0 | 47.39 | 0 | 0 |
+| Winning plan | `win` | 16/16 | 0 | 79.37 | 5 | 100 |
+| Losing plan | `lose` | 0/16 | 0 | 78.94 | 3 | 85.44 |
+| Losing plan, tested rule off | `lose` | 16/16 | 0 | 78.94 | 3 | 85.44 |
+| Shortcut | `shortcut` | 0/16 | 0 | 77.95 | 4 | 80 |
 <!-- /results -->
 
-- Videos: [Successful delivery](https://github.com/liu-ming-hua/Game2Sim/blob/b4170863cbb24e3f8a8bf340ca825a15d0cb1cf3/win-0.mp4) and [damaged cargo](https://github.com/liu-ming-hua/Game2Sim/blob/b4170863cbb24e3f8a8bf340ca825a15d0cb1cf3/lose-0.mp4), both seed 0.
-- [Full recordings](https://github.com/liu-ming-hua/Game2Sim/tree/b4170863cbb24e3f8a8bf340ca825a15d0cb1cf3/recordings) include all 16 winning runs and the filmed loss. Gzip JSON lines at 20 Hz plus event samples include actions, commands, joints, poses, cameras, contact pairs and points, score and events. The contact data come from the integration step. Replaying overwrites local recordings.
-- [Layout scan](results/layouts.csv) covers 1000–1159. Development probes used 40–45, 48 and 90. The table uses 0–15. [Additional checks](results/validation.csv) include 16/16 wins on held-out seeds 2000–2015, 16/16 shortcut successes with terminal confirmation disabled, and identical endings and intact counts in 64 half-step tests. No seeds were dropped.
+- Videos show [five deliveries](https://github.com/liu-ming-hua/Game2Sim/blob/274d50ea146c352ee11ca74e9896c3ddcc2e86af/win-0.mp4), [damage on the direct route](https://github.com/liu-ming-hua/Game2Sim/blob/274d50ea146c352ee11ca74e9896c3ddcc2e86af/lose-0.mp4) and [a fall with the old clearance heuristic](https://github.com/liu-ming-hua/Game2Sim/blob/274d50ea146c352ee11ca74e9896c3ddcc2e86af/highest-0.mp4). All are seed 0. The fall is an extra diagnostic. Video indicators show the original stack from top to bottom.
+- [Full recordings](https://github.com/liu-ming-hua/Game2Sim/tree/274d50ea146c352ee11ca74e9896c3ddcc2e86af/recordings) cover all 16 wins and both filmed failures. Gzip JSON lines contain actions, joint controls, pose, velocity, rack ties, camera transforms, contact pairs, contact points, events and score at 20 Hz plus event samples. Replays replace local logs in `recordings/v2/`.
+- [Layout scan](results/layouts.csv) covers 1000–1159. [Additional tests](results/validation.csv) include 16/16 wins on held-out seeds 2000–2015 and 16/16 shortcut completions with terminal authorization disabled. Halving the step preserved all 64 endings. At seed 5, both direct-route trials changed from three to four accepted cases. Exact contact damage is sensitive to integration.
+- Taking the highest opening alone led to 11 falls and 5 departures from the trail. These tests use the same physical skills as the main plans. All seeds are reported.
 
-To repeat the extra tests and render films after replay, install FFmpeg and DejaVu fonts and run from the repository root. The main picture follows the porter. The inset shows the robot camera. Tinted indicators, frame trim, supports, trees and mountains are visual details. The final frame is held for two seconds.
+Run the extra tests and render the videos after replay with FFmpeg, DejaVu fonts and EGL installed. The main camera follows the robot and the inset shows its own view. Station housings, mountain scenery, markings, status colors and camera cutaways are cosmetic. The last frame holds for two seconds.
 
 ```bash
 python skills/game2sim/scripts/scan_layouts.py tasks/death-stranding-g1-ridge --seeds 1000-1159
@@ -60,8 +60,9 @@ cd tasks/death-stranding-g1-ridge
 python validate.py --workers 4
 MUJOCO_GL=egl python film.py win
 MUJOCO_GL=egl python film.py lose
+MUJOCO_GL=egl python film.py highest
 ```
 
 ## Work record
 
-See [development notes](NOTES.md). Human hours were not logged. Contributor review of AI-assisted code and evidence is pending. No core team engineering help. No game build, real hardware or learned high-level agent was evaluated.
+See [development notes](NOTES.md). Human hours were not logged. Contributor verification of the AI-assisted changes is pending. No core team engineering help. No game build, real robot or learned high-level planner was tested.

@@ -1,40 +1,22 @@
-# Development notes
+# Ridge relay development notes
 
-## Proposal
+## Scope
 
-### Task
+[Proposal 28](https://github.com/primorLee/Game2Sim/issues/28) records the first, single-receiver design. The contributor requested a more demanding second iteration with humanoid balance and distinct deliveries. The original task remains available at commit 4250d55 in the fork. Both versions use the same task ID. The V2 branch replaces V1 in this folder. No upstream approval of the expanded scope is assumed.
 
-- Catalog `death-stranding`, careful handling. A floating G1 brings five fragile cases across an original uneven ridge and confirms delivery at a terminal. No other characters, weather, vehicles, menu loading or manual unloading.
-- Test a decision between the shortest route and checking vertical clearance for the full stack. An opening that clears the head can still strike a case. Avoid falls and protect every case.
-- Five separately graded parcels. Walk over uneven terrain, push a hinged trail gate and depress the receiving switch by hand. Aiming for about a minute per round. A 100 s simulator watchdog ends runaway trials. Seeds vary the trail, clearance gaps and terrain.
-- Complete when all five arrive intact and the hand confirms in the bay. Damage disqualifies this condition order. A fall or leaving the trail ends the run.
+## Engineering log
 
-### Rules and robot
+- An initial flat probe in V1 carried five 0.5 kg cases. Straight velocity commands alone were unreliable on 0.24 m rises over 1.5 m of run in V2 probes. Some trials failed to progress even without a fall. The new course combines gentler passes with deliberately difficult alternatives. The lane tracker uses lateral and heading feedback.
+- V2 development used seeds 40–49. Five free bodies start with rack constraints and are released from the top down. Each station requires a separate left hand action. A 60 ms powered ejector clears the case below and applies an opposite force to the rack. Its force model omits actuator geometry and energy limits. This is assisted unloading. The robot never grasps a parcel.
+- Holding the arm extended after pressing tipped the walker forward in early tests. In one first-stop probe on seed 41 the pelvis dropped below 0.2 m. Retracting immediately after the switch trips left the pelvis at about 0.785 m and landed the top case around x = 8.47 m. This informed the pad position and width.
+- An uninterrupted-contact switch detector rejected 15 of 16 first attempts on seeds 40–47. The panel could stay depressed while the hand briefly separated. We allow a 24 ms contact gap, require continued travel and require contact at trigger. The next sweep missed the fourth switch on the direct route of seed 47, with a 72 mm lateral offset. Moving the panel from 0.370 to 0.329 m and centering earlier on approach fixed reach. The ten development seeds then reached all five pads for both plans.
+- Early damage scaling of 500 percentage points per N s clipped multiple strikes to 100% on the first crossing of seed 41. Reducing the gain to 120 preserves variation. The 10% acceptance threshold and impact gain are design choices. The 150 s simulator guard allows substantial recovery time beyond the roughly 80 s measured on development runs. It does not distinguish the two main plans.
+- A separate visual model adds numbered station canopies, rack details, indicator lights, road markings, rocks, trees and mountains. The external camera hides the nearest decorative support when needed. The head camera keeps it. After the visual pass all 64 rows matched those from the plain apparatus apart from code identifiers.
 
-- [Kojima Productions beginner guide](https://kojimaproductions.jp/en/death-stranding-directors-cut-beginners-guide) on route planning, load and delivery condition. [Eastern Region tips](https://www.kojimaproductions.jp/en/DSTips) on impacts, terrain and terminals. Our own shock indicator approximates damage. We measure intact deliveries separately from completion.
-- One 29-DoF Unitree G1 with fixed rubber hands, a compliant back rack and an ONNX gait controller. Linux CPU and MuJoCo 3.5.0. In a preliminary 24 s flat-ground probe the G1 walked forward, traversed diagonally and stopped under five 0.5 kg loads without falling.
+## Checks and limitations
 
-### Test plan
-
-- Win by checking stack clearance at every fork. Lose by taking the center line through low swing barriers. Same walker and terminal controls. Disable the intact condition requirement and the same damaged shipment should arrive.
-- Try claiming arrival without operating the terminal, then disable confirmation to check this shortcut.
-- Original procedural scene. [mjlab G1](https://pypi.org/project/mjlab/1.6.2/) and [kramp velocity policy](https://huggingface.co/kramp/unitree-g1-29dof-velocity-mjlab) under Apache-2.0. No game assets.
-
-### Team
-
-- @liu-ming-hua directs the humanoid contribution. Codex assists implementation and evaluation.
-- First video target 2027-01-01. Feedback on the scope and the order condition is welcome.
-
-## Calibration
-
-The flat probe used development data. With a 2.5 kg load and 0.28 kg rack, 2 s idle, 8 s of forward commands at 0.65 m/s, about 5 s at (0.50, 0.35) m/s, then forward walking and a stop, pelvis XY was approximately (8.69, 3.64) m at 22 s. That open-loop probe drifted in yaw. Closed-loop steering now uses base orientation and a 0.58 m path lookahead. Course trials use five 0.35 kg cases to allow room for terrain disturbances. No lift or grasp is modeled. Grip span and loaded turning radius are inapplicable to the strapped, predominantly forward route.
-
-At reset the top of the stack is approximately 1.54 m high. The head collision center is at 1.26 m and its radius is 0.06 m. The nominal stack height on the map is a conservative 1.55 m. On development seed 44 the G1 pushed the entry rail with the torso at about 3.3 s. Direct case strikes on that seed exceeded 0.03 N s. The contact floor of 0.012 N s is a benchmark choice for fragile indicators, not a measured packaging failure limit.
-
-## Iterations and evidence
-
-- Initial terminal offset 0.36 m gave late contact with only 4 mm of travel at tick 2450 on seed 44. Moving it to 0.23 m gave 80 mm by tick 2425. Accepted presses require 10 mm and 40 ms of sustained hand contact.
-- Plain fixture results at ca2f5e3 were followed by a cosmetic pass. A separate render model keeps appearance changes out of simulation. The chase camera hides a nearby decorative support when passing a portal. The first-person camera sees the full scene. Red cases and LEDs visualize measured impacts.
-- The final 64-row table matches the plain run except for version identifiers. On every seed the straight plan and its condition ablation have identical traces up to the last verdict. Disabling the condition does not restore damaged cargo. The simulator time step check compares deliveries and outcomes, not identical timestamps.
-- Clean Python 3.12 checkout on Linux CPU replayed all 64 rows including event traces. Python 3.9 and 3.13 without site packages passed the six simulator-free tests and skipped two physics tests. The complete task suite passed with assets. No remote CI result is claimed.
-- The high-level baseline can solve these layouts from a clearance map. The low-level controller follows lane centers using odometry and knows the procedural longitudinal coordinates. It does not see which lane to choose. Free-space planning, heavy loads, steep slopes, strap failure, adverse weather and physically unloading each case are untested. The terminal accepts five items in a single transaction.
+- The 16 winning traces have five different delivery times each, one gate push and five hand presses. Each losing trace matches its rule-off counterpart through the last delivery. The final verdict changes. The shortcut omits the fifth press and keeps four accepted deliveries.
+- The old highest-opening heuristic led to 11 falls and 5 departures from the trail across seeds 0–15. This is a transfer diagnostic, separate from the clearance ablation. Seed 0 reached the fall threshold at 5.916 s. Termination stops the simulation there.
+- [Robustness results](results/validation.csv) include all 64 half-step runs. At 1 ms the ending matched every 2 ms run. On seed 5 the ordinary losing plan and its rule-off counterpart each delivered four acceptable cases instead of three. Exact damage and timing depend on contacts. This experiment supports the outcome comparison only.
+- A clean local clone at 44ff028 with a fresh Python 3.12 environment fetched both dependencies and reproduced the 64 trials and traces. The idle plan abandoned at 2 s with zero score. All 11 task tests passed with assets. Python 3.9 and 3.13 without packages passed nine and skipped two physics tests each. No remote CI result is claimed.
+- The route board is a simplified observation, and the scripted planner knows the cost model. Only the first two passes have moving vanes. The benchmark does not test perception-only routing, manual loading, arbitrary turns, severe weather, real packaging damage or a physical G1. Human review of AI-assisted code, videos and rule choices is pending. No human time estimates are inferred.

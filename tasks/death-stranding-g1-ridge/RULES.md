@@ -1,36 +1,39 @@
-# Five fragile cases across a ridge
+# Five stops along a ridge
 
 ## Rules
 
-Sources consulted 2027-01-01 for Death Stranding, including Director's Cut. [Kojima Productions' beginner guide](https://kojimaproductions.jp/en/death-stranding-directors-cut-beginners-guide) covers loads, terrain and cargo-specific conditions. [Eastern Region tips](https://www.kojimaproductions.jp/en/DSTips) cover routes, equipment, damage to contents and terminals. The [trophy guide](https://www.playstationtrophies.org/game/death-stranding/guide/) distinguishes condition orders from quantity and speed challenges. No game build was run. No damage equation or level measurements are claimed as original game constants.
+[The beginner guide](https://kojimaproductions.jp/en/death-stranding-directors-cut-beginners-guide) describes route planning, loads and order-specific requirements. [Eastern Region tips](https://www.kojimaproductions.jp/en/DSTips) describe terrain, impacts, damage to contents and delivery terminals. The [trophy guide](https://www.playstationtrophies.org/game/death-stranding/guide/) distinguishes condition orders from quantity and speed challenges. We did not run a game build. No numerical damage formula, order layout, grade threshold or timing below is attributed to the commercial game.
 
-| Event | Source mechanic | Rule here and reason |
+| Source mechanic | Event and adaptation | Reason |
 |---|---|---|
-| Take the order | Load affects movement, beginner guide | Start with five cases already strapped on. Own order size. |
-| Walk | Study terrain and protect cargo, both developer pages | Seek gaps with clearance for the entire stack. Physical weight, biped balance, uneven ground and obstacles determine contacts. |
-| Strike a low obstacle | Impacts can harm contents, Eastern Region tips | A case crossing the impulse threshold once trips its shock indicator irreversibly. Own binary surrogate for contents damage. |
-| Fall | A fall puts the load at risk, beginner guide | A fall ends the trial for safety. Own simplification. |
-| Confirm delivery | Complete a delivery at a terminal, Eastern Region tips | Whole load in the receiving bay and hand operating the switch. Own physical counterpart to the delivery menu. |
-| Grade | Condition matters, developer and trophy guides | Count delivered intact cases. This order requires all five intact by design. No claim that every source order requires zero damage. |
+| Carry a load, beginner guide | Start standing with five free parcels restrained on a back rack. Remove the top one at each stop. | Changing load and balance without a packing menu |
+| Study terrain, both developer guides | Walk via one of three passes and push an entry rail. Two ridges have movable overhead obstacles. Three have banked paths. | Contrast steep climbs with low headroom |
+| Protect contents, Eastern Region tips | Each case striking a vane accumulates damage proportional to normal impulse. | A continuous measured proxy for impacts |
+| Avoid falls, beginner guide | A fall or leaving the trail ends the trial. | Prevent bypasses and end unsafe attempts |
+| Use delivery terminals, Eastern Region tips | The left hand moves the switch, allowing one physical release. A parcel must settle on the matching pad. | Separate authorization from the actual arrival of goods |
+| Order condition, developer and trophy guides | Count parcels that arrive with damage at or below 10%. All five must qualify. | A strict, repeatable test of careful handling |
 
 ## Kept, changed, left out
 
-Kept the loaded journey, route choice, cargo condition and terminal interaction. A compliant rack replaces inventory attachment. No object is welded to a hand. A delivery event transfers custody at the terminal. Loading, manual unloading, equipment building, vehicles, enemies, other players, container wear, rain, recovery and likes are outside this slice. The map and all fixtures are original.
+The loaded walk, choice of route, condition and terminal interaction remain. V2 replaces one receipt for the whole stack with five separate receivers. The map, numeric route board, automatic rack and order are original. The stack starts loaded. We omit manual loading, grasping, weather, construction, enemies, recovery, vehicles, other players and likes. No other characters participate. We model contents damage from overhead strikes only. Falls end the run outright. Receiver impacts, vibration, wear and container damage are unscored.
 
 ## Scoring, start, and end
 
-Start standing, zero deliveries. Source measure is intact items delivered, from zero to five. The additional benchmark score normalizes this to 100. Damaged goods still arrive. Turning off the condition requirement changes acceptance alone and preserves the damage trace. Walking away without confirming earns nothing. A 100 s simulator guard is the only timeout. The original order has no reproduced clock. Leaving the test area or falling is forbidden. No other characters.
+Start at zero with five undamaged cases. The adapted order score (`source_score`) counts accepted parcels, 0–5. It is a proxy for the condition order. The game's rank formula is unverified. The additional `benchmark_score` sums 100 minus damage percentage for every physically delivered case and divides by five. Undelivered items contribute zero. A damaged case can reach its pad and earn partial credit. The final verdict comes after the fifth delivery. Disabling `condition` changes only the verdict.
 
-## Parameters and counterfactuals
+The script that omits the last hand press ends unconfirmed with four deliveries. Disabling `terminal` authorizes the rack at docking for all stops. The pads and physics still apply. A missed pad, fall, boundary violation or abandoned plan cannot complete the trial. A 150 s simulator watchdog is the only timeout. There is no reproduced game clock.
 
-These numbers are design choices calibrated in [the development notes](NOTES.md). No timings are borrowed from a game recording.
+## Parameters
 
-| Mechanism | Physical event or boundary |
+All values are benchmark choices. [Development notes](NOTES.md) describe measurements that informed them.
+
+| Component | Units, thresholds and rationale |
 |---|---|
-| Rack | Five 0.35 kg cases, each with a 12 mm fore-aft travel limit in either direction, 450 N/m stiffness and 6 N s/m damping. A 0.28 kg frame transmits the loads to the articulated torso. |
-| Trail | The depot is 26 m forward. Seventeen raised slabs vary from 9 to 26 mm. The four portals each have one gap at least 1.72 m high. Low gaps vary from 1.365 to 1.390 m. The swinging entrance rail is pushed by walking contact. |
-| Shock indicator | Integrate normal contact force at every physics step for each case and overhead vane separately. Reset the integral on separation. At 0.012 N s or more, count damage once per case. Contact with the supporting frame does not count. |
-| Dock | Every case center must be in the receiving zone, 25.15–26.30 m along the trail and within 0.5 m of the centerline. Require left hand contact and at least 10 mm of switch travel for 40 continuous ms. |
-| Failures | Pelvis below 0.51 m or its up-axis vertical component below 0.55 counts as a fall. Lateral deviation over 1.87 m leaves the trail. Returning early abandons a run. Stopping at the depot without the receipt is unconfirmed. |
-
-The win chooses the largest posted gap at each portal. The loss takes the shortest center route. The condition ablation accepts damaged goods without changing their score. The shortcut stops at the depot, and turning off the terminal rule accepts delivery there. The two-second idle policy tests the entry point separately. All plans use the same controller. The source measure is the count of intact deliveries for this adapted order, not a reproduction of the commercial game's rank formula.
+| Load | Each parcel weighs 0.32–0.46 kg. Centers are spaced 144 mm vertically. A 0.28 kg frame supports five solver welds to the rack. A tie opens permanently on release. |
+| Terrain | Stations every 10 m. Three lanes spaced 1.16 m apart. Each climb and descent runs 1.55 m horizontally. Rise varies up to 0.53 m. The final three ridges add a 0.022–0.052 rad cross slope of either sign. Steep alternatives can have protruding rocks. |
+| Clearance | The first two center openings are 1.362–1.375 m above the crest. Higher side openings compete with steeper grades. The careful plan keeps a nominal 7 cm margin. Both plans minimize 2.32 per side excursion plus squared grade in units of six percentage points. The losing plan drops only the clearance constraint. |
+| Damage | Integrate normal force per case and vane through each continuous contact. On separation add 120 percentage points per N s, capped at 100%. Compare each total against 10%. The scale separates direct strikes from light taps. |
+| Switch | Dock within 0.35 m longitudinally and 0.24 m laterally. Require 10 mm displacement for 40 ms with left hand contact at trigger. Allow contact gaps of at most 24 ms while the switch stays depressed. |
+| Unload | Open the top tie and apply a 60 ms ejector pulse to the parcel with the opposite force on the frame. Force equals parcel mass times (−31, 0, 27) m/s² in world axes. The mechanism is idealized. Gravity, collisions and friction determine the landing. No parcel pose is assigned after reset. |
+| Receipt | Each 1.40 × 1.30 m pad is centered 1.39 m behind its switch station. Require center inside, pad contact, speed below 0.08 m/s and spin below 0.4 rad/s for 200 ms. Allow 2.1 s per release. |
+| Safety | Pelvis height below 0.51 m or vertical projection of its up-axis below 0.55 signals a fall. A lateral offset beyond 1.87 m leaves the trail. |
