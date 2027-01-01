@@ -101,7 +101,7 @@ def render(intake):
                 draw = ImageDraw.Draw(image)
                 draw.text(
                     (28, 17),
-                    f"RIDGE   V5     /     {title}",
+                    f"RIDGE   V6     /     {title}",
                     font=font(24),
                     fill=BONE,
                 )
@@ -124,8 +124,8 @@ def render(intake):
                         c.lookat[2] = max(0.32, 0.88 + 0.86 * (z - 0.872))
                         c.distance = 1.02 + 0.47 * abs(z - 0.872)
                         c.elevation = -6 - 21 * max(0, 0.88 - z)
-                    view.renderer.update_scene(view.data, camera=c)
-                    image.paste(Image.fromarray(view.renderer.render()), (x, 100))
+                    pixels = view.external(c)
+                    image.paste(Image.fromarray(pixels), (x, 100))
                     draw.rectangle((x, 60, x + 612, 99), fill=color)
                     draw.text((x + 14, 68), tag, font=font(19), fill=INK)
                     status = (

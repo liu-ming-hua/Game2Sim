@@ -61,9 +61,9 @@ class Passage:
         )
         alpha = m.geom_rgba[mask, 3]
         m.geom_rgba[mask, 3] = 0
-        view.renderer.update_scene(view.data, camera=camera)
+        pixels = view.external(camera)
         m.geom_rgba[mask, 3] = alpha
-        image.paste(Image.fromarray(view.renderer.render()), (x, 100))
+        image.paste(Image.fromarray(pixels), (x, 100))
         draw = ImageDraw.Draw(image)
         draw.rectangle((x, 60, x + 612, 99), fill=color)
         draw.text((x + 14, 68), title, font=font(19), fill=INK)
@@ -113,7 +113,7 @@ def main():
                 draw = ImageDraw.Draw(image)
                 draw.text(
                     (28, 17),
-                    "RIDGE   V5     /     LEG 04     /     HEADROOM",
+                    "RIDGE   V6     /     LEG 04     /     HEADROOM",
                     font=font(24),
                     fill=BONE,
                 )

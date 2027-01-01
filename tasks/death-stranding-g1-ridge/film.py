@@ -77,9 +77,9 @@ def camera(view, row, portals, side=False):
         # Cut away the cosmetic bank when the walker tumbles off the span.
         post |= (m.geom_bodyid == 0) & (m.geom_contype == 0) & (m.geom_size[:, 1] > 30)
     m.geom_rgba[post, 3] = 0
-    view.renderer.update_scene(view.data, camera=c)
+    pixels = view.external(c)
     m.geom_rgba[post, 3] = 1
-    return Image.fromarray(view.renderer.render())
+    return Image.fromarray(pixels)
 
 
 def frame(main, eye, plan, seed, row, portals, speed, result, hit):
@@ -89,7 +89,7 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         draw.text((x, y), msg, fill=color, font=font(size, mono), anchor="lm")
 
     draw.rounded_rectangle((22, 20, 466, 98), 9, fill=INK)
-    text(38, 44, "RIDGE  V5    /    G1 RELAY", 22)
+    text(38, 44, "RIDGE  V6    /    G1 RELAY", 22)
     text(
         38,
         76,
@@ -204,9 +204,8 @@ def render(plan, seed, seconds):
     for r, e in zip(shots, routes, strict=True):
         assert r["t"] == e["t"]
         rgb = zlib.decompress(base64.b64decode(r["sensor"]["rgb"]))
-        samples.append((e, Image.frombytes("RGB", (320, 180), rgb).resize((312, 180))))
+        samples.append((e, Image.frombytes("RGB", (640, 360), rgb).resize((312, 180))))
     view = View(seed, 720, 1280)
-    inset = mj.Renderer(view.model, height=180, width=312, max_geom=3000)
     impacts = [
         (e["t"], "HEAD CONTACT" if e["event"] == "head_contact" else "CARGO IMPACT")
         for e in events
@@ -262,8 +261,7 @@ def render(plan, seed, seconds):
                 )
                 view.update(row["qpos"], row["damage"])
                 main = camera(view, row, portals, plan == "highest")
-                inset.update_scene(view.data, camera="eyes")
-                eye = Image.fromarray(inset.render())
+                eye = Image.fromarray(view.eyes()).resize((312, 180))
                 for event, photo in samples:
                     if 0 <= row["t"] - event["t"] < 4.5:
                         eye = photo
@@ -296,7 +294,6 @@ def render(plan, seed, seconds):
                 raise RuntimeError("ffmpeg failed")
     finally:
         view.close()
-        inset.close()
     print(out.name)
 
 

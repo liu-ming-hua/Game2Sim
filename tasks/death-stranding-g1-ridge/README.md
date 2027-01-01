@@ -52,10 +52,10 @@ MUJOCO_GL=egl python "$S/check_task.py" "$T" --strict
 <!-- results -->
 | Condition | Plan | Completed | Timeouts | Mean time (s) | Mean score of the game | Mean benchmark score |
 |---|---|---|---|---|---|---|
-| Winning plan | `win` | 16/16 | 0 | 113.27 | 5 | 99.22 |
-| Losing plan | `lose` | 0/16 | 0 | 112.47 | 3 | 86 |
-| Losing plan, tested rule off | `lose` | 16/16 | 0 | 112.47 | 3 | 86 |
-| Shortcut | `shortcut` | 0/16 | 0 | 109.21 | 4 | 79.41 |
+| Winning plan | `win` | 16/16 | 0 | 113.27 | 5 | 99.21 |
+| Losing plan | `lose` | 0/16 | 0 | 112.43 | 3 | 86.29 |
+| Losing plan, tested rule off | `lose` | 16/16 | 0 | 112.43 | 3 | 86.29 |
+| Shortcut | `shortcut` | 0/16 | 0 | 109.21 | 4 | 79.4 |
 <!-- /results -->
 
 ### Fourth pass
