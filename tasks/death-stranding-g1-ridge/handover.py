@@ -52,6 +52,12 @@ def render(intake):
     c.azimuth = 19
     c.elevation = -12
     if intake:
+        # Contact IDs refer to the undecorated model used to write the log.
+        from xml.etree.ElementTree import tostring
+
+        from env.scene import scene
+
+        m = mj.MjModel.from_xml_string(tostring(scene(0), encoding="unicode"))
         c.lookat[:] = (0.264, 0, 0.88)
         c.distance = 1.02
         c.elevation = -6
@@ -109,6 +115,11 @@ def render(intake):
                 ):
                     row = run.frame(t)
                     view.update(row["qpos"], row["damage"])
+                    if intake:
+                        z = view.data.body("case4").xpos[2]
+                        c.lookat[2] = max(0.32, 0.88 + 0.86 * (z - 0.872))
+                        c.distance = 1.02 + 0.47 * abs(z - 0.872)
+                        c.elevation = -6 - 21 * max(0, 0.88 - z)
                     view.renderer.update_scene(view.data, camera=c)
                     image.paste(Image.fromarray(view.renderer.render()), (x, 100))
                     draw.rectangle((x, 60, x + 612, 99), fill=color)
@@ -123,7 +134,6 @@ def render(intake):
                     draw.text((x + 397, 70), status, font=font(17, True), fill=INK)
                     if intake:
                         d = view.data
-                        m = view.model
                         box = m.geom("box4").id
                         count = sum(
                             any(

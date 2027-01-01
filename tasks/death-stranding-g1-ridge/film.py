@@ -46,8 +46,12 @@ def camera(view, row, portals, side=False):
     c.distance = 3.72 - 0.52 * station
     c.elevation = -15 - 9 * station - 19 * math.exp(-(((x - 25) / 1.85) ** 2))
     # Move alongside the stack while it passes each low bar.
-    proximity = max(math.exp(-(((x - pos - 0.43) / 1.05) ** 2)) for pos, _ in portals)
-    c.azimuth = 29 + 55 * proximity - 8 * station
+    # Stay abreast until the camera itself clears the overhead structure.
+    proximity = max(
+        math.exp(-((max(pos - 0.1 - x, x - pos - 1.88, 0) / 1.17) ** 2))
+        for pos, _ in portals
+    )
+    c.azimuth = 29 + 59 * proximity - 8 * station
     if row["action"] in ("start", "lift", "scoop", "stow"):
         pullback = min(1, max(0, (row["t"] - 3.55) / 2.0))
         c.lookat[:] = (0.135, 0, 0.927 + 0.063 * pullback)

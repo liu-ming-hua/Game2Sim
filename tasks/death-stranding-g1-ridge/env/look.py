@@ -418,7 +418,7 @@ def landscape(world, asset, plan):
         x = rng.uniform(-7, 62)
         y = rng.choice([-1, 1]) * rng.uniform(12, 17)
         if i > 28:
-            x, y = rng.uniform(57, 63), rng.uniform(-16, 16)
+            x, y = rng.uniform(64, 70), rng.uniform(-16, 16)
         if i > 37:
             x, y = -11, rng.uniform(-12, 12)
         h = rng.uniform(3, 9)
