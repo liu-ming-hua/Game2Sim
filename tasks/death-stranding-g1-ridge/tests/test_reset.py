@@ -1,11 +1,31 @@
+import os
 import unittest
 from importlib.util import find_spec
 
 from env.fetch import MODEL, POLICY
 from env.scene import describe
 
+if not os.environ.get("DISPLAY"):
+    os.environ.setdefault("MUJOCO_GL", "egl")
+
 
 class Layout(unittest.TestCase):
+    def test_fourth_pass(self):
+        from policies.plans import choose
+
+        for seed in range(1000, 1160):
+            terrain = describe(seed)["layout"]
+            rises = terrain["paths"][3][1]
+            gaps = terrain["portals"][3][1]
+            board = [(gap, 100 * rise / 1.55) for gap, rise in zip(gaps, rises)]
+            direct = choose(board, 1.34, True)
+            safe = choose(board, 1.34, False)
+            self.assertEqual(direct, rises.index(min(rises)))
+            self.assertLess(gaps[direct], 1.34)
+            self.assertGreaterEqual(gaps[safe], 1.6)
+            self.assertLess(rises[direct], rises[safe])
+            self.assertLessEqual(rises[safe], 0.16)
+
     def test_routes(self):
         layouts = set()
         for seed in range(1000, 1160):
@@ -33,6 +53,50 @@ class Physics(unittest.TestCase):
         p.wait(5)
         self.assertLess(max(abs(t.d.qpos[:2])), 0.12)
         self.assertFalse(any(t.game.damage) or t.game.score or p.done or t.gate)
+
+    def test_observe(self):
+        import numpy as np
+
+        from env.sim import Tools, Trip
+
+        t = Trip(0, (), 0.002, None)
+        robot = Tools(t)
+
+        def snapshot():
+            pos, vel, seconds = t.d.qpos.copy(), t.d.qvel.copy(), t.game.seconds
+            obs = robot.observe()
+            np.testing.assert_array_equal(t.d.qpos, pos)
+            np.testing.assert_array_equal(t.d.qvel, vel)
+            self.assertEqual(t.game.seconds, seconds)
+            self.assertEqual(obs["rgb"].shape, (360, 640, 3))
+            self.assertEqual(obs["rgb"].dtype, np.uint8)
+            self.assertEqual(obs["depth_m"].shape, (360, 640))
+            self.assertTrue(np.isfinite(obs["depth_m"]).all())
+            self.assertGreater(obs["depth_m"].min(), 0)
+            self.assertEqual(len(obs["terrain_deg"]), 3)
+            self.assertTrue(
+                all(x is None or np.isfinite(x) for x in obs["terrain_deg"])
+            )
+            self.assertEqual(obs["seconds"], round(seconds, 3))
+            self.assertEqual(obs["damage_pct"], t.game.damage)
+            self.assertEqual(obs["score"], t.game.score)
+            self.assertEqual(obs["station"], robot.station)
+            self.assertEqual(obs["load_kg"], robot.load_kg)
+            self.assertEqual(obs["height_m"], robot.height)
+            self.assertEqual(obs["done"], robot.done)
+            return obs
+
+        try:
+            start = snapshot()
+            self.assertTrue(robot.load())
+            loaded = snapshot()
+            self.assertGreater(loaded["seconds"], start["seconds"])
+            self.assertFalse(np.array_equal(start["rgb"], loaded["rgb"]))
+            self.assertFalse(np.array_equal(start["depth_m"], loaded["depth_m"]))
+            self.assertTrue(any(x is not None for x in loaded["terrain_deg"]))
+        finally:
+            if t.renderer is not None:
+                t.renderer.close()
 
     def test_loaded_walk(self):
         from env.sim import Tools, Trip

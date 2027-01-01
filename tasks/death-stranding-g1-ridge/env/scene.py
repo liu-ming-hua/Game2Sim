@@ -33,22 +33,27 @@ def layout(seed):
             portals.append((x, heights))
         paths.append((x, rises))
     # Move the easiest pass into the middle on some of the open ridges.
-    for x, rises in paths[2:]:
-        if rng.random() < 0.38:
+    for i, (_, rises) in enumerate(paths[2:], 2):
+        if rng.random() < 0.38 and i != 3:
             easiest = rises.index(min(rises))
             rises[1], rises[easiest] = rises[easiest], rises[1]
     banks = [0, 0] + [
         round(rng.choice([-1, 1]) * rng.uniform(0.022, 0.052), 4) for _ in range(3)
     ]
     fourth = paths[3]
-    open_lane = fourth[1].index(min(fourth[1]))
+    # On leg four the direct approach is easiest but too low for the head.
+    # Keep the original moderate side ramp and move the rocks to the other side.
+    rises = fourth[1]
+    open_lane = rises.index(min(rises))
+    rises[2 - open_lane] = rises[1]
+    rises[1] = round(rises[open_lane] - 0.052, 3)
     late_gaps = [round(rng.uniform(1.19, 1.26), 3) for _ in range(3)]
     late_gaps[open_lane] = round(rng.uniform(1.64, 1.8), 3)
     ports = dict(enumerate(portals))
     ports[3] = (fourth[0], late_gaps)
     gravel = [[round(rng.uniform(0.009, 0.022), 4) for _ in range(4)] for _ in LANES]
     return {
-        "version": 4,
+        "version": 5,
         "bends": [round(rng.uniform(-0.18, 0.18), 3) for _ in STOPS],
         "gravel": gravel,
         "paths": paths,
@@ -69,6 +74,10 @@ def describe(seed):
             for j, r in enumerate(rises)
         ):
             problems.append("no gentle full-height route")
+    rises = plan["paths"][3][1]
+    gaps = plan["portals"][3][1]
+    if gaps[rises.index(min(rises))] >= 1.34:
+        problems.append("gentlest lane lacks a low opening on leg four")
     return {
         "objects": 5,
         "load_kg": round(sum(plan["masses"]), 3),

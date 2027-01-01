@@ -17,7 +17,7 @@ from env.rules import Game
 from env.scene import LANES, STOPS, layout, scene
 from env.sensor import capture
 
-LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v4"
+LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v5"
 
 
 class Trip:
@@ -38,6 +38,8 @@ class Trip:
         self.command = [0, 0, 0]
         self.gate = False
         self.cases = {self.m.geom(f"box{i}").id: i for i in range(5)}
+        self.head = self.m.geom("head_collision").id
+        self.touched_flaps = set()
         self.rail = self.m.geom("rail").id
         self.hand = self.m.geom("left_hand_collision").id
         self.buttons = [self.m.geom(f"receipt{i}").id for i in range(5)]
@@ -142,6 +144,9 @@ class Trip:
             (pairs[:, 0] >= self.first_case) | (pairs[:, 1] >= self.first_case)
         ):
             a, b = sorted(pairs[k])
+            if a == self.head and b in self.flaps and b not in self.touched_flaps:
+                self.touched_flaps.add(b)
+                g.tell("head_contact", station=i, obstacle=self.flaps[b])
             if a in self.cases and b in self.flaps:
                 mj.mj_contactForce(m, d, k, self.force)
                 pair = (self.cases[a], self.flaps[b])
@@ -487,7 +492,7 @@ def play(policy, seed, off=(), dt=0.002, record=True):
             ),
             "start": trip.start,
             "events": g.events,
-            "notes": "ridge v4",
+            "notes": "ridge v5",
             "metrics": {
                 "distance_m": round(trip.distance, 3),
                 "tilt_deg": round(trip.tilt, 3),

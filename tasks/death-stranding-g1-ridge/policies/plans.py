@@ -12,7 +12,15 @@ def choose(board, height, straight, surface=None):
     return min(costs)[1]
 
 
-def deliver(robot, *, ignore=False, skip=False, mode="adaptive", early=False):
+def deliver(
+    robot,
+    *,
+    ignore=False,
+    ignore_fourth=False,
+    skip=False,
+    mode="adaptive",
+    early=False,
+):
     if not robot.load():
         return
     from policies.vision import estimate
@@ -21,7 +29,8 @@ def deliver(robot, *, ignore=False, skip=False, mode="adaptive", early=False):
         s = estimate(robot.scan(), robot.station)
         if s is None:
             return
-        lane = choose(s["board"], robot.height, ignore, s)
+        skip_clearance = ignore or (ignore_fourth and robot.station == 3)
+        lane = choose(s["board"], robot.height, skip_clearance, s)
         cruise = 0.91
         risk = (
             abs(s["bank_deg"]) / 3
@@ -55,6 +64,11 @@ def win(robot):
 
 def lose(robot):
     deliver(robot, ignore=True)
+
+
+def ignore_fourth(robot):
+    """Use the winning policy except for the clearance check on leg four."""
+    deliver(robot, ignore_fourth=True)
 
 
 def shortcut(robot):
