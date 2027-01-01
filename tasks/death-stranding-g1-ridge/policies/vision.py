@@ -1,4 +1,4 @@
-"""Measure the approaching ridges from a calibrated, unlit RGB-D frame."""
+"""Measure the approaching ridges from a calibrated, shaded RGB-D frame."""
 
 import numpy as np
 
@@ -21,7 +21,8 @@ def estimate(frame, station):
     red, green, blue = frame["rgb"].astype(float).transpose(2, 0, 1)
     vicinity = (depth > 0) & (x > 4.5) & (x < 5.5)
     orange = vicinity & (red > 1.6 * green) & (blue < green) & (z > 1)
-    crest = vicinity & (blue > red * 2) & (green > red * 2) & (z < 0.75)
+    # The stream can also look cyan. Use only posts above the trail.
+    crest = (z > 0.02) & vicinity & (blue > red * 2) & (green > red * 2) & (z < 0.75)
     if crest.sum() < 12:
         return None
     mid = np.median(x[crest])
@@ -51,7 +52,7 @@ def estimate(frame, station):
             & (x < mid - 0.16)
             & (z >= -0.025)
             & (z < 0.7)
-            & (red > 60)
+            & (red > 10)
             & (blue < red * 1.4)
         )
         if mask.sum() < 10:

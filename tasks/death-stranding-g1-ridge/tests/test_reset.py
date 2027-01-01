@@ -40,7 +40,8 @@ class Layout(unittest.TestCase):
     MODEL.exists()
     and POLICY.exists()
     and find_spec("mujoco")
-    and find_spec("onnxruntime"),
+    and find_spec("onnxruntime")
+    and find_spec("moderngl"),
     "fetch the G1 and install requirements",
 )
 class Physics(unittest.TestCase):
@@ -98,6 +99,32 @@ class Physics(unittest.TestCase):
             if t.renderer is not None:
                 t.renderer.close()
 
+    def test_live_sensor_matches_observation(self):
+        import numpy as np
+
+        from env.sim import Tools, Trip
+        from policies.vision import estimate
+
+        trip = Trip(3, (), 0.002, None)
+        robot = Tools(trip)
+        try:
+            self.assertTrue(robot.load())
+            frame = robot.scan()
+            obs = robot.observe()
+            for key in ("rgb", "depth_m", "rotation", "origin", "focal"):
+                np.testing.assert_array_equal(frame[key], obs[key])
+            self.assertIsNotNone(estimate(frame, 0))
+            self.assertLess(np.mean(frame["rgb"].max(axis=2) == 0), 0.02)
+            self.assertTrue(np.any(frame["depth_m"] > 8))
+            # Reconstruct pixels through the calibrated camera at the first gate.
+            self.assertAlmostEqual(frame["focal"], 180 / np.tan(np.deg2rad(79 / 2)))
+            self.assertAlmostEqual(
+                estimate(frame, 0)["crest"], trip.plan["paths"][0][0], delta=0.06
+            )
+        finally:
+            if trip.renderer is not None:
+                trip.renderer.close()
+
     def test_loaded_walk(self):
         from env.sim import Tools, Trip
 
@@ -113,6 +140,7 @@ class Physics(unittest.TestCase):
         self.assertGreaterEqual(lift["support_s"], 0.20)
         self.assertGreater(min(lift["normal_n"]), 0.5)
         self.assertLess(lift["error_m"], 0.009)
+        self.addCleanup(lambda: t.renderer.close() if t.renderer else None)
         frame = p.scan()
         scan = estimate(frame, 0)
         frame["rgb"][:] = 0

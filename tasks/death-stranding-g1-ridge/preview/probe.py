@@ -26,7 +26,14 @@ def probe():
     d = robot.d
     for _ in range(30):
         robot.drive([0.0, 0.0, 0.0])
-    frame = capture(robot.m, d)
+    from env.look import View
+
+    view = View(0)
+    try:
+        view.update(d.qpos, [0] * 5)
+        frame = capture(view)
+    finally:
+        view.close()
     scan = estimate(frame, 2)
     if scan is None:
         raise RuntimeError("Third crossing not visible")

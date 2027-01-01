@@ -17,7 +17,7 @@ from env.rules import Game
 from env.scene import LANES, STOPS, layout, scene
 from env.sensor import capture
 
-LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v5"
+LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v6"
 
 
 class Trip:
@@ -100,6 +100,12 @@ class Trip:
                 )
                 for k in ("rgb", "depth_m")
             }
+            row["sensor"].update(
+                shape=list(self.sample["rgb"].shape),
+                focal=float(self.sample["focal"]),
+                origin=self.sample["origin"].tolist(),
+                rotation=self.sample["rotation"].tolist(),
+            )
             del self.sample
         self.written = len(self.game.events)
         self.log.write(json.dumps(row, separators=(",", ":")) + "\n")
@@ -274,9 +280,18 @@ class Tools:
     def load_kg(self):
         return round(sum(self._trip.plan["masses"][: 5 - self.station]), 3)
 
+    def _camera(self):
+        t = self._trip
+        if t.renderer is None:
+            from env.look import View
+
+            t.renderer = View(t.seed)
+        t.renderer.update(t.d.qpos, t.game.damage)
+        return capture(t.renderer)
+
     def scan(self):
         t = self._trip
-        frame = capture(t.m, t.d)
+        frame = self._camera()
         if t.log:
             t.sample = frame
             t.record()
@@ -284,16 +299,10 @@ class Tools:
 
     def observe(self):
         t = self._trip
-        if t.renderer is None:
-            from env.look import View
-
-            t.renderer = View(t.seed)
-        t.renderer.update(t.d.qpos, t.game.damage)
-        rgb = t.renderer.eyes()
-        depth = t.renderer.depth()
+        frame = self._camera()
+        depth = frame["depth_m"]
         return {
-            "rgb": rgb,
-            "depth_m": depth,
+            **frame,
             "terrain_deg": t.renderer.slopes(depth),
             "load_kg": self.load_kg,
             "station": self.station,
@@ -492,7 +501,7 @@ def play(policy, seed, off=(), dt=0.002, record=True):
             ),
             "start": trip.start,
             "events": g.events,
-            "notes": "ridge v5",
+            "notes": "ridge v6",
             "metrics": {
                 "distance_m": round(trip.distance, 3),
                 "tilt_deg": round(trip.tilt, 3),
