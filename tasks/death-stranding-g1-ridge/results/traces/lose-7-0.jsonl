@@ -1,66 +1,64 @@
-{"event": "route", "t": 0.0, "score": 0, "station": 0, "lane": 1, "speed": 0.82, "cruise": 0.91, "balance": true, "load_kg": 1.842}
-{"event": "push_gate", "t": 1.936, "score": 0, "link": "torso_collision"}
-{"event": "impact", "t": 7.756, "score": 0, "damage_pct": 10.765, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.086547}
-{"event": "impact", "t": 7.806, "score": 0, "damage_pct": 11.459, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.005785}
-{"event": "impact", "t": 7.852, "score": 0, "damage_pct": 13.532, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.017279}
-{"event": "impact", "t": 7.88, "score": 0, "damage_pct": 14.918, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.011553}
-{"event": "impact", "t": 7.902, "score": 0, "damage_pct": 15.996, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.008982}
-{"event": "impact", "t": 7.922, "score": 0, "damage_pct": 17.097, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.009176}
-{"event": "impact", "t": 7.938, "score": 0, "damage_pct": 17.694, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.004972}
-{"event": "impact", "t": 7.942, "score": 0, "damage_pct": 18.249, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.004624}
-{"event": "impact", "t": 7.956, "score": 0, "damage_pct": 21.584, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.027792}
-{"event": "impact", "t": 7.988, "score": 0, "damage_pct": 23.685, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.017509}
-{"event": "impact", "t": 8.008, "score": 0, "damage_pct": 26.322, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.021976}
-{"event": "impact", "t": 8.036, "score": 0, "damage_pct": 28.297, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.016457}
-{"event": "impact", "t": 8.064, "score": 0, "damage_pct": 29.666, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.011412}
-{"event": "impact", "t": 8.09, "score": 0, "damage_pct": 30.163, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.004139}
-{"event": "impact", "t": 8.17, "score": 0, "damage_pct": 36.581, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.053481}
-{"event": "impact", "t": 8.238, "score": 0, "damage_pct": 40.289, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.030897}
-{"event": "impact", "t": 8.26, "score": 0, "damage_pct": 42.44, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.017924}
-{"event": "impact", "t": 8.274, "score": 0, "damage_pct": 43.472, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.008601}
-{"event": "impact", "t": 8.278, "score": 0, "damage_pct": 44.399, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.007721}
-{"event": "impact", "t": 8.288, "score": 0, "damage_pct": 45.318, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.007657}
-{"event": "impact", "t": 8.292, "score": 0, "damage_pct": 46.142, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.006863}
-{"event": "impact", "t": 8.322, "score": 0, "damage_pct": 47.36, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.010152}
-{"event": "passed", "t": 9.44, "score": 0, "station": 0, "y_m": -0.003}
-{"event": "dock", "t": 15.24, "score": 0, "station": 0, "in_bay": true, "distance_m": 10.098, "xy_m": [9.89, 0.01]}
-{"event": "press", "t": 15.766, "score": 0, "station": 0, "in_bay": true, "travel_m": 0.0157}
-{"event": "authorized", "t": 15.766, "score": 0, "case": 4, "station": 0}
-{"event": "touchdown", "t": 20.254, "score": 0, "case": 4, "speed_m_s": 0.10512}
-{"event": "landing", "t": 20.28, "score": 0, "damage_pct": 47.7858, "case": 4, "speed_m_s": 0.10512, "impulse_ns": 0.042825, "mass_kg": 0.395}
-{"event": "delivered", "t": 20.522, "score": 0, "damage_pct": 47.7858, "vibration_pct": 0.7945, "handling_pct": 0.0109, "strike_pct": 46.9799, "station": 0, "case": 4, "xyz_m": [9.569, -0.723, 0.585]}
-{"event": "route", "t": 21.88, "score": 0, "station": 1, "lane": 1, "speed": 0.79, "cruise": 0.91, "balance": true, "load_kg": 1.447}
-{"event": "impact", "t": 30.018, "score": 0, "damage_pct": 14.182, "case": 3, "obstacle": "flap1_1", "impulse_ns": 0.113482}
-{"event": "impact", "t": 30.282, "score": 0, "damage_pct": 15.002, "case": 3, "obstacle": "flap1_1", "impulse_ns": 0.006832}
-{"event": "passed", "t": 31.74, "score": 0, "station": 1, "y_m": -0.006}
-{"event": "dock", "t": 37.4, "score": 0, "station": 1, "in_bay": true, "distance_m": 20.422, "xy_m": [19.893, 0.014]}
-{"event": "press", "t": 37.894, "score": 0, "station": 1, "in_bay": true, "travel_m": 0.0165}
-{"event": "authorized", "t": 37.894, "score": 0, "case": 3, "station": 1}
-{"event": "touchdown", "t": 42.098, "score": 0, "case": 3, "speed_m_s": 0.08577}
-{"event": "landing", "t": 42.122, "score": 0, "damage_pct": 15.2694, "case": 3, "speed_m_s": 0.08577, "impulse_ns": 0.030929, "mass_kg": 0.33}
-{"event": "delivered", "t": 42.36, "score": 0, "damage_pct": 15.2694, "vibration_pct": 0.8304, "handling_pct": 0.0014, "strike_pct": 14.4377, "station": 1, "case": 3, "xyz_m": [19.583, -0.726, 0.585]}
-{"event": "route", "t": 43.58, "score": 0, "station": 2, "lane": 2, "speed": 0.77, "cruise": 0.91, "balance": true, "load_kg": 1.117}
-{"event": "passed", "t": 53.7, "score": 0, "station": 2, "y_m": -1.055}
-{"event": "dock", "t": 59.38, "score": 0, "station": 2, "in_bay": true, "distance_m": 31.28, "xy_m": [29.888, 0.031]}
-{"event": "press", "t": 59.85, "score": 0, "station": 2, "in_bay": true, "travel_m": 0.0169}
-{"event": "authorized", "t": 59.85, "score": 0, "case": 2, "station": 2}
-{"event": "touchdown", "t": 63.756, "score": 0, "case": 2, "speed_m_s": 0.10708}
-{"event": "landing", "t": 63.782, "score": 0, "damage_pct": 0.7021, "case": 2, "speed_m_s": 0.10708, "impulse_ns": 0.044402, "mass_kg": 0.411}
-{"event": "delivered", "t": 64.016, "score": 1, "damage_pct": 0.7021, "vibration_pct": 0.6897, "handling_pct": 0.0123, "strike_pct": 0.0, "station": 2, "case": 2, "xyz_m": [29.664, -0.752, 0.585]}
-{"event": "route", "t": 65.1, "score": 1, "station": 3, "lane": 2, "speed": 0.83, "cruise": 0.91, "balance": true, "load_kg": 0.706}
-{"event": "passed", "t": 74.62, "score": 1, "station": 3, "y_m": -1.094}
-{"event": "dock", "t": 80.18, "score": 1, "station": 3, "in_bay": true, "distance_m": 42.097, "xy_m": [39.886, 0.043]}
-{"event": "press", "t": 80.524, "score": 1, "station": 3, "in_bay": true, "travel_m": 0.0139}
-{"event": "authorized", "t": 80.524, "score": 1, "case": 1, "station": 3}
-{"event": "touchdown", "t": 84.212, "score": 1, "case": 1, "speed_m_s": 0.09308}
-{"event": "landing", "t": 84.236, "score": 1, "damage_pct": 0.6969, "case": 1, "speed_m_s": 0.09308, "impulse_ns": 0.03183, "mass_kg": 0.341}
-{"event": "delivered", "t": 84.466, "score": 2, "damage_pct": 0.6969, "vibration_pct": 0.693, "handling_pct": 0.0039, "strike_pct": 0.0, "station": 3, "case": 1, "xyz_m": [39.644, -0.731, 0.585]}
-{"event": "route", "t": 85.44, "score": 2, "station": 4, "lane": 1, "speed": 0.82, "cruise": 0.91, "balance": true, "load_kg": 0.365}
-{"event": "passed", "t": 95.18, "score": 2, "station": 4, "y_m": -0.058}
-{"event": "dock", "t": 100.68, "score": 2, "station": 4, "in_bay": true, "distance_m": 52.314, "xy_m": [49.893, 0.006]}
-{"event": "press", "t": 101.234, "score": 2, "station": 4, "in_bay": true, "travel_m": 0.0202}
-{"event": "authorized", "t": 101.234, "score": 2, "case": 0, "station": 4}
-{"event": "touchdown", "t": 104.554, "score": 2, "case": 0, "speed_m_s": 0.07739}
-{"event": "landing", "t": 104.574, "score": 2, "damage_pct": 0.9814, "case": 0, "speed_m_s": 0.07739, "impulse_ns": 0.028558, "mass_kg": 0.365}
-{"event": "delivered", "t": 104.812, "score": 3, "damage_pct": 0.9814, "vibration_pct": 0.9813, "handling_pct": 0.0001, "strike_pct": 0.0, "station": 4, "case": 0, "xyz_m": [49.667, -0.775, 0.585]}
-{"event": "condition_failed", "t": 104.812, "score": 3, "damage_pct": [0.9814, 0.6969, 0.7021, 15.2694, 47.7858]}
+{"event": "two_hand_lift", "t": 3.68, "score": 0, "case": 4, "rise_m": 0.1177, "support_s": 0.262, "normal_n": [1.776, 1.777], "error_m": 0.00768}
+{"event": "stowed", "t": 7.88, "score": 0, "case": 4, "height_m": 1.467}
+{"event": "route", "t": 9.28, "score": 0, "station": 0, "lane": 1, "rgbd": {"board": [[1.68, 4.4], [1.37, 3.9], [1.93, 36.9]], "rough_mm": [0, 0, 67], "bank_deg": 0.0, "center": 0.037, "crest": 4.935}, "speed": 0.82, "cruise": 0.91, "balance": true, "load_kg": 1.842}
+{"event": "push_gate", "t": 9.806, "score": 0, "link": "torso_collision"}
+{"event": "impact", "t": 15.644, "score": 0, "damage_pct": 11.165, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.089832}
+{"event": "impact", "t": 15.688, "score": 0, "damage_pct": 11.64, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.003955}
+{"event": "impact", "t": 15.732, "score": 0, "damage_pct": 13.584, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.016197}
+{"event": "impact", "t": 15.758, "score": 0, "damage_pct": 14.511, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.007727}
+{"event": "impact", "t": 15.772, "score": 0, "damage_pct": 15.486, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.008124}
+{"event": "impact", "t": 15.792, "score": 0, "damage_pct": 16.548, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.008854}
+{"event": "impact", "t": 15.812, "score": 0, "damage_pct": 17.64, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.009097}
+{"event": "impact", "t": 15.836, "score": 0, "damage_pct": 21.804, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.034701}
+{"event": "impact", "t": 15.874, "score": 0, "damage_pct": 24.614, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.023418}
+{"event": "impact", "t": 15.902, "score": 0, "damage_pct": 27.013, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.019992}
+{"event": "impact", "t": 15.92, "score": 0, "damage_pct": 28.261, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.010404}
+{"event": "impact", "t": 15.932, "score": 0, "damage_pct": 28.784, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.004361}
+{"event": "impact", "t": 15.938, "score": 0, "damage_pct": 29.237, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.003773}
+{"event": "impact", "t": 15.95, "score": 0, "damage_pct": 29.719, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.004019}
+{"event": "impact", "t": 15.96, "score": 0, "damage_pct": 30.184, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.003878}
+{"event": "impact", "t": 15.982, "score": 0, "damage_pct": 30.64, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.003798}
+{"event": "impact", "t": 16.056, "score": 0, "damage_pct": 37.036, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.053304}
+{"event": "impact", "t": 16.132, "score": 0, "damage_pct": 42.565, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.046071}
+{"event": "impact", "t": 16.174, "score": 0, "damage_pct": 46.783, "case": 4, "obstacle": "flap0_1", "impulse_ns": 0.035152}
+{"event": "passed", "t": 17.28, "score": 0, "station": 0, "y_m": 0.032}
+{"event": "dock", "t": 23.12, "score": 0, "station": 0, "in_bay": true, "distance_m": 10.103, "xy_m": [9.889, 0.01]}
+{"event": "press", "t": 23.648, "score": 0, "station": 0, "in_bay": true, "travel_m": 0.0159}
+{"event": "authorized", "t": 23.648, "score": 0, "case": 4, "station": 0}
+{"event": "touchdown", "t": 28.134, "score": 0, "case": 4, "speed_m_s": 0.10514}
+{"event": "landing", "t": 28.16, "score": 0, "damage_pct": 47.2168, "case": 4, "speed_m_s": 0.10514, "impulse_ns": 0.042798, "mass_kg": 0.395}
+{"event": "delivered", "t": 28.402, "score": 0, "damage_pct": 47.2168, "vibration_pct": 0.8079, "handling_pct": 0.0109, "strike_pct": 46.3988, "station": 0, "case": 4, "xyz_m": [9.568, -0.723, 0.585]}
+{"event": "route", "t": 29.76, "score": 0, "station": 1, "lane": 1, "rgbd": {"board": [[1.77, 6.4], [1.37, 5.0], [1.9, 36.6]], "rough_mm": [8, 10, 61], "bank_deg": 0.5, "center": 0.034, "crest": 4.99}, "speed": 0.8, "cruise": 0.91, "balance": true, "load_kg": 1.447}
+{"event": "impact", "t": 37.888, "score": 0, "damage_pct": 16.103, "case": 3, "obstacle": "flap1_1", "impulse_ns": 0.129638}
+{"event": "passed", "t": 39.58, "score": 0, "station": 1, "y_m": 0.034}
+{"event": "dock", "t": 45.26, "score": 0, "station": 1, "in_bay": true, "distance_m": 20.422, "xy_m": [19.896, 0.013]}
+{"event": "press", "t": 45.758, "score": 0, "station": 1, "in_bay": true, "travel_m": 0.0163}
+{"event": "authorized", "t": 45.758, "score": 0, "case": 3, "station": 1}
+{"event": "touchdown", "t": 49.96, "score": 0, "case": 3, "speed_m_s": 0.08407}
+{"event": "landing", "t": 49.984, "score": 0, "damage_pct": 16.3723, "case": 3, "speed_m_s": 0.08407, "impulse_ns": 0.030991, "mass_kg": 0.33}
+{"event": "delivered", "t": 50.222, "score": 0, "damage_pct": 16.3723, "vibration_pct": 0.8145, "handling_pct": 0.001, "strike_pct": 15.5566, "station": 1, "case": 3, "xyz_m": [19.59, -0.73, 0.585]}
+{"event": "route", "t": 51.46, "score": 0, "station": 2, "lane": 2, "rgbd": {"board": [[9.99, 13.2], [9.99, 33.1], [9.99, 7.1]], "rough_mm": [0, 65, 0], "bank_deg": -2.6, "center": -0.014, "crest": 4.998}, "speed": 0.77, "cruise": 0.91, "balance": true, "load_kg": 1.117}
+{"event": "passed", "t": 61.56, "score": 0, "station": 2, "y_m": -1.065}
+{"event": "dock", "t": 67.28, "score": 0, "station": 2, "in_bay": true, "distance_m": 31.291, "xy_m": [29.887, 0.028]}
+{"event": "press", "t": 67.766, "score": 0, "station": 2, "in_bay": true, "travel_m": 0.0175}
+{"event": "authorized", "t": 67.766, "score": 0, "case": 2, "station": 2}
+{"event": "touchdown", "t": 71.676, "score": 0, "case": 2, "speed_m_s": 0.10709}
+{"event": "landing", "t": 71.702, "score": 0, "damage_pct": 0.6949, "case": 2, "speed_m_s": 0.10709, "impulse_ns": 0.044238, "mass_kg": 0.411}
+{"event": "delivered", "t": 71.936, "score": 1, "damage_pct": 0.6949, "vibration_pct": 0.6826, "handling_pct": 0.0124, "strike_pct": 0.0, "station": 2, "case": 2, "xyz_m": [29.662, -0.754, 0.585]}
+{"event": "route", "t": 73.02, "score": 1, "station": 3, "lane": 2, "rgbd": {"board": [[1.27, 11.9], [1.24, 37.2], [1.83, 7.1]], "rough_mm": [0, 65, 0], "bank_deg": -1.4, "center": 0.117, "crest": 4.987}, "speed": 0.83, "cruise": 0.91, "balance": true, "load_kg": 0.706}
+{"event": "passed", "t": 82.5, "score": 1, "station": 3, "y_m": -0.982}
+{"event": "dock", "t": 88.04, "score": 1, "station": 3, "in_bay": true, "distance_m": 42.014, "xy_m": [39.872, 0.029]}
+{"event": "press", "t": 88.468, "score": 1, "station": 3, "in_bay": true, "travel_m": 0.0155}
+{"event": "authorized", "t": 88.468, "score": 1, "case": 1, "station": 3}
+{"event": "touchdown", "t": 92.156, "score": 1, "case": 1, "speed_m_s": 0.08894}
+{"event": "landing", "t": 92.18, "score": 1, "damage_pct": 0.7011, "case": 1, "speed_m_s": 0.08894, "impulse_ns": 0.031391, "mass_kg": 0.341}
+{"event": "delivered", "t": 92.41, "score": 2, "damage_pct": 0.7011, "vibration_pct": 0.6988, "handling_pct": 0.0023, "strike_pct": 0.0, "station": 3, "case": 1, "xyz_m": [39.612, -0.736, 0.585]}
+{"event": "route", "t": 93.38, "score": 2, "station": 4, "lane": 1, "rgbd": {"board": [[9.99, 38.0], [9.99, 10.3], [9.99, 17.6]], "rough_mm": [84, 0, 0], "bank_deg": 2.2, "center": 0.161, "crest": 4.854}, "speed": 0.82, "cruise": 0.91, "balance": true, "load_kg": 0.365}
+{"event": "passed", "t": 103.06, "score": 2, "station": 4, "y_m": 0.102}
+{"event": "dock", "t": 108.56, "score": 2, "station": 4, "in_bay": true, "distance_m": 52.287, "xy_m": [49.89, 0.006]}
+{"event": "press", "t": 109.108, "score": 2, "station": 4, "in_bay": true, "travel_m": 0.0185}
+{"event": "authorized", "t": 109.108, "score": 2, "case": 0, "station": 4}
+{"event": "touchdown", "t": 112.434, "score": 2, "case": 0, "speed_m_s": 0.07743}
+{"event": "landing", "t": 112.452, "score": 2, "damage_pct": 0.9925, "case": 0, "speed_m_s": 0.07743, "impulse_ns": 0.026426, "mass_kg": 0.365}
+{"event": "delivered", "t": 112.692, "score": 3, "damage_pct": 0.9925, "vibration_pct": 0.9924, "handling_pct": 0.0001, "strike_pct": 0.0, "station": 4, "case": 0, "xyz_m": [49.665, -0.775, 0.585]}
+{"event": "condition_failed", "t": 112.692, "score": 3, "damage_pct": [0.9925, 0.7011, 0.6949, 16.3723, 47.2168]}
