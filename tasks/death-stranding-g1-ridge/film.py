@@ -1,10 +1,12 @@
 """Render a recorded run at 720p. No state is taken from a separate simulation."""
 
 import argparse
+import base64
 import gzip
 import json
 import math
 import subprocess
+import zlib
 from functools import lru_cache
 from pathlib import Path
 
@@ -46,7 +48,13 @@ def camera(view, row, portals, side=False):
     # Move alongside the stack while it passes each low bar.
     proximity = max(math.exp(-(((x - pos - 0.43) / 1.05) ** 2)) for pos, _ in portals)
     c.azimuth = 29 + 55 * proximity - 8 * station
-    if side:
+    if row["action"] in ("start", "lift", "scoop", "stow"):
+        pullback = min(1, max(0, (row["t"] - 3.55) / 2.0))
+        c.lookat[:] = (0.135, 0, 0.927 + 0.063 * pullback)
+        c.azimuth = 134 - 45 * pullback
+        c.elevation = -13 + 3 * pullback
+        c.distance = 1.71 + 1.16 * pullback
+    elif side:
         c.azimuth = -68
         c.elevation = -26
         c.distance = 4.4
@@ -77,7 +85,7 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         draw.text((x, y), msg, fill=color, font=font(size, mono), anchor="lm")
 
     draw.rounded_rectangle((22, 20, 466, 98), 9, fill=INK)
-    text(38, 44, "RIDGE  V3    /    G1 RELAY", 22)
+    text(38, 44, "RIDGE  V4    /    G1 RELAY", 22)
     text(
         38,
         76,
@@ -92,7 +100,29 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
     text(38, 126, f"0{stop + 1}  /  {zones[stop]}", 17, GOLD, True)
     draw.rounded_rectangle((935, 18, 1259, 239), 8, fill=INK)
     main.paste(eye, (941, 24))
-    text(954, 221, "G1   /   HEAD CAMERA", 15, MINT, True)
+    scan = row.get("scan")
+    text(
+        954,
+        221,
+        "RGB-D   /   ROUTE SAMPLE" if scan else "G1   /   HEAD CAMERA",
+        15,
+        MINT,
+        True,
+    )
+    if scan:
+        draw.rounded_rectangle((935, 247, 1259, 371), 7, fill=INK)
+        text(951, 267, "ROUTE     GAP     GRADE", 16, GREY, True)
+        for j, (gap, grade) in enumerate(scan["rgbd"]["board"]):
+            name = ["LEFT", "CENTER", "RIGHT"][j]
+            label = f"{gap:.2f} m" if gap < 9 else "OPEN"
+            text(
+                951,
+                293 + j * 27,
+                f"{name:8} {label:8} {grade:4.1f}%",
+                17,
+                GOLD if scan["lane"] == j else BONE,
+                True,
+            )
     if row["action"] in ("transfer", "lower", "settle", "retract"):
         draw.rounded_rectangle((935, 247, 1259, 290), 7, fill=INK)
         tilt = math.degrees(math.hypot(*row["rack_rad"]))
@@ -117,6 +147,14 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         )
     elif hit:
         text(28, 655, "CARGO IMPACT", 24, CORAL)
+    elif action in ("start", "scoop", "lift", "stow"):
+        label = {
+            "start": "DISPATCH",
+            "scoop": "REACH UNDER CASE",
+            "lift": "TWO-PALM LIFT" if plan != "one_hand" else "ONE-PALM ATTEMPT",
+            "stow": "HOIST TO RACK",
+        }
+        text(28, 655, label[action], 22)
     elif action == "retract":
         text(28, 655, "RACK  /  RETRACT", 22)
     elif action.startswith("cross"):
@@ -144,7 +182,7 @@ def render(plan, seed, seconds):
     with gzip.open(LOGS / (name + ".jsonl.gz")) as f:
         rows = [json.loads(line) for line in f]
     trace = Path(f"results/traces/{name}-0.jsonl")
-    if plan in ("highest", "early_release"):
+    if plan in ("highest", "early_release", "one_hand"):
         trace = Path(f"results/{plan}-{seed}.jsonl")
     events = [e for row in rows for e in row["events"]]
     if events != [json.loads(line) for line in trace.read_text().splitlines()]:
@@ -156,6 +194,13 @@ def render(plan, seed, seconds):
         sample["mass"] = sum(
             m for m, on in zip(plan_data["masses"], sample["ties"]) if on
         )
+    shots = [r for r in rows if "sensor" in r]
+    routes = [e for e in events if e["event"] == "route"]
+    samples = []
+    for r, e in zip(shots, routes, strict=True):
+        assert r["t"] == e["t"]
+        rgb = zlib.decompress(base64.b64decode(r["sensor"]["rgb"]))
+        samples.append((e, Image.frombytes("RGB", (320, 180), rgb).resize((312, 180))))
     view = View(seed, 720, 1280)
     inset = mj.Renderer(view.model, height=180, width=312, max_geom=3000)
     impacts = [
@@ -214,6 +259,10 @@ def render(plan, seed, seconds):
                 main = camera(view, row, portals, plan == "highest")
                 inset.update_scene(view.data, camera="eyes")
                 eye = Image.fromarray(inset.render())
+                for event, photo in samples:
+                    if 0 <= row["t"] - event["t"] < 4.5:
+                        eye = photo
+                        row["scan"] = event
                 result = events[-1]["event"] if i == len(rows) - 1 else ""
                 img = frame(
                     main,
@@ -246,7 +295,8 @@ def render(plan, seed, seconds):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "plan", choices=["win", "lose", "shortcut", "highest", "early_release"]
+        "plan",
+        choices=["win", "lose", "shortcut", "highest", "early_release", "one_hand"],
     )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--seconds", type=int)

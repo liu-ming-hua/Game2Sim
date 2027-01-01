@@ -78,6 +78,10 @@ def decorate(xml, seed):
     )
     pelvis = world.find(".//body[@name='pelvis']")
     pelvis.remove(pelvis.find("light"))
+    table = world.find("body[@name='table']")
+    part(table, (0, 0, -0.405), (0.066, 0.04, 0.372), INK)
+    part(table, (0, 0, -0.70), (0.10, 0.046, 0.07), AMBER)
+    part(table, (0, 0, -0.067), (0.10, 0.047, 0.012), TEAL)
     mechanism(xml, world)
     for i in range(5):
         case = world.find(f".//body[@name='case{i}']")
@@ -114,8 +118,19 @@ def decorate(xml, seed):
                 half_length = float(hill.get("size").split()[0])
                 if i == 2:
                     hill.set("rgba", ".27 .34 .36 1")
+                if i != 2:
+                    # Back the exposed slope with earth down to the valley floor.
+                    a, b, c = map(float, hill.get("pos").split())
+                    bank, angle, _ = map(float, hill.get("euler").split())
+                    part(
+                        world,
+                        (a - 0.29 * sin(angle), b, c - 0.29 * cos(angle)),
+                        (half_length - 0.012, 0.575, 0.255),
+                        ".52 .49 .38",
+                        euler=hill.get("euler"),
+                    )
                 # Edge paint follows the bank and the grade.
-                for edge in (-1, 1):
+                for edge in (-1, 1) if i == 2 else ():
                     a, b, c = map(float, hill.get("pos").split())
                     bank, angle, _ = map(float, hill.get("euler").split())
                     part(
@@ -144,6 +159,7 @@ def decorate(xml, seed):
                 part(world, (x, y, z), (0.083, 0.081, 0.09), AMBER)
         part(world, (x, 0, 2.68), (0.075, 2.04, 0.078), INK)
         for j, (y, h) in enumerate(zip(LANES, heights)):
+            y += plan["bends"][i]
             flap = world.find(f"body[@name='flap{i}_{j}']")
             length = 2.12 - h
             pivot = 2.12 + rises[j]
@@ -155,7 +171,7 @@ def decorate(xml, seed):
                     INK,
                 )
             part(world, (x, y, pivot), (0.047, 0.557, 0.032), METAL)
-            flap.find("geom").set("rgba", METAL + " 1")
+            flap.find("geom").set("rgba", ".72 .31 .085 1")
             part(flap, (0, 0, -length + 0.037), (0.025, 0.585, 0.037), AMBER)
             for k in range(-4, 5):
                 part(
@@ -203,12 +219,18 @@ def mechanism(xml, world):
                 size=".001",
                 rgba="0 0 0 0",
             )
+        if i == 4:
+            add(
+                slider, "site", name="tip4", pos="0 0 .043", size=".001", rgba="0 0 0 0"
+            )
         for a, b, w, color in [
             ("base", "rail", 0.016, AMBER),
             ("winch", "latch", 0.010, INK),
         ]:
             segment = add(tendons, "spatial", width=str(w), rgba=color + " 1")
             add(segment, "site", site=f"{a}{i}")
+            if a == "winch" and i == 4:
+                add(segment, "site", site="tip4")
             add(segment, "site", site=f"{b}{i}")
 
 
@@ -216,17 +238,98 @@ def landscape(world, asset, plan):
     # Low-poly rock outcrops and fir trees on both shoulders.
     rng = Random(230)
     mid = plan["paths"][2][0]
+    for code in ("earth", "lichen", "ripple"):
+        add(
+            asset,
+            "texture",
+            name=code,
+            type="2d",
+            builtin="flat",
+            width="512",
+            height="512",
+            rgb1="1 1 1",
+        )
+        add(
+            asset,
+            "material",
+            name=code,
+            texture=code,
+            texuniform="true",
+            texrepeat=".22 .22",
+            specular=".07",
+        )
+    for geom in world.findall("geom"):
+        if geom.get("name", "").startswith(("road", "hill", "shale", "stone")):
+            geom.set("material", "earth")
+            geom.set("rgba", "1 1 1 1")
+            if geom.get("name", "").startswith(("shale", "stone", "hill2")):
+                geom.set("rgba", ".61 .72 .79 1")
     for left, right in [(-6, mid - 1.31), (mid + 1.31, 57)]:
         length = (right - left) / 2
         center = (right + left) / 2
-        part(world, (center, 0, -0.67), (length, 31, 0.605), ".21 .32 .26")
-        for sign in [-1, 1]:
-            part(world, (center, 1.935 * sign, 0.002), (length, 0.023, 0.002), WHITE)
-            for x in range(int(left) + 1, int(right), 2):
-                part(world, (x, 2.17 * sign, 0.13), (0.045, 0.045, 0.20), INK)
-                part(world, (x, 2.17 * sign, 0.29), (0.053, 0.053, 0.047), AMBER)
+        part(
+            world,
+            (center, 0, -0.67),
+            (length, 31, 0.605),
+            ".66 .82 .58",
+            material="lichen",
+        )
+    # Fractured banks, alternating patches of scrub and exposed stone.
+    for i in range(6):
+        verts = []
+        for j in range(19):
+            v = [rng.uniform(-1, 1) for _ in range(3)]
+            scale = sum(a * a for a in v) ** -0.5
+            verts.extend(scale * a for a in v)
+        add(
+            asset,
+            "mesh",
+            name=f"rock{i}",
+            vertex=vec(verts),
+            scale=vec([0.26 + 0.115 * i, 0.24 + 0.065 * i, 0.14 + 0.081 * i]),
+        )
+    for sign in (-1, 1):
+        for j in range(119):
+            x = j * 0.48 - 2
+            if abs(x - mid) < 1.48:
+                continue
+            edge = 1.89 + 0.17 * sin(0.95 * x) + 0.09 * cos(1.71 * x)
+            if min(abs(stop - x) for stop in STOPS) < 1.0:
+                edge += 0.3
+            part(
+                world,
+                (x, sign * (edge + 1), -0.16),
+                (0.65, 1.23, rng.uniform(0.18, 0.31)),
+                rng.choice([".76 .80 .58", ".95 .90 .62", ".53 .78 .51"]),
+                "ellipsoid",
+                material="lichen",
+                euler=vec([0, 0, rng.uniform(-0.35, 0.35)]),
+            )
+            if rng.random() < 0.7:
+                n = rng.randrange(3)
+                part(
+                    world,
+                    (x, sign * (edge + 0.26), -0.042),
+                    (0.1,),
+                    rng.choice([".27 .32 .31", ".54 .51 .43", ".35 .38 .36"]),
+                    "mesh",
+                    mesh=f"rock{n}",
+                    euler=vec([0, 0, rng.random() * 6]),
+                )
+            if j % 3 == 0:
+                for n in range(4):
+                    part(
+                        world,
+                        (x + 0.05 * n, sign * edge, 0.087),
+                        (0.012, 0.025, rng.uniform(0.08, 0.19)),
+                        rng.choice([".49 .55 .2", ".32 .46 .18", ".65 .58 .27"]),
+                        "ellipsoid",
+                        euler=vec([0.18, rng.random() - 0.5, 0]),
+                    )
+    for sign in (-1, 1):
+        part(world, (mid + sign * 1.405, 0, -0.50), (0.1, 26, 0.435), ".26 .29 .27")
     # Glacial stream underneath the exposed spans.
-    part(world, (mid, 0, -0.87), (1.307, 25, 0.04), ".08 .43 .53")
+    part(world, (mid, 0, -0.87), (1.307, 25, 0.04), "1 1 1", material="ripple")
     for j in range(55):
         part(
             world,
@@ -236,6 +339,7 @@ def landscape(world, asset, plan):
             euler="0 0 .18",
         )
     for y in LANES:
+        y += plan["bends"][2]
         part(world, (mid, y, -0.63), (0.13, 0.31, 0.59), METAL)
         part(world, (mid, y, -0.055), (0.2, 0.34, 0.05), INK)
     for side in [-1, 1]:
@@ -291,20 +395,32 @@ def landscape(world, asset, plan):
             y = side * rng.uniform(3.2, 6.7)
             part(
                 world,
-                (x, y, -0.16),
-                (
-                    rng.uniform(0.25, 0.72),
-                    rng.uniform(0.21, 0.61),
-                    rng.uniform(0.28, 0.74),
-                ),
-                rng.choice([".30 .37 .38", ".49 .54 .54", ".22 .29 .29"]),
-                euler=vec([rng.uniform(0, 0.44), rng.uniform(0, 0.64), rng.random()]),
+                (x, y, -0.07),
+                (0.1,),
+                rng.choice([".25 .30 .30", ".43 .46 .43", ".34 .41 .35"]),
+                "mesh",
+                mesh=f"rock{rng.randrange(3, 6)}",
+                euler=vec([rng.random(), rng.random(), rng.random() * 6]),
             )
-    for i in range(38):
+    # Dispatch shelter on the west end of the trail.
+    for y in (-2.1, 2.1):
+        part(world, (-4.4, y, 1.21), (1.25, 1.66, 1.32), INK)
+        part(world, (-4.4, y, 2.54), (1.47, 1.86, 0.092), METAL)
+        part(world, (-3.11, y, 1.95), (0.042, 1.59, 0.049), AMBER)
+        for j in range(5):
+            part(
+                world,
+                (-3.12, y + 0.54 * (j - 2), 1.37),
+                (0.037, 0.229, 0.35),
+                ".26 .49 .54",
+            )
+    for i in range(44):
         x = rng.uniform(-7, 62)
         y = rng.choice([-1, 1]) * rng.uniform(12, 17)
         if i > 28:
             x, y = rng.uniform(57, 63), rng.uniform(-16, 16)
+        if i > 37:
+            x, y = -11, rng.uniform(-12, 12)
         h = rng.uniform(3, 9)
         for n, (fraction, rgb) in enumerate(
             [(1.0, ".31 .46 .54"), (0.29, ".85 .9 .91")]
@@ -332,9 +448,26 @@ def landscape(world, asset, plan):
 def depot(world):
     # A separate illuminated station and receiver mat per parcel.
     for i, x in enumerate(STOPS):
+        accent = [AMBER, ".87 .29 .14", TEAL, ".39 .61 .92", ".89 .79 .56"][i]
+        for j in range(1 + i % 3):
+            part(world, (x - 0.58 + j * 0.58, 2.8, 0.44), (0.26, 0.42, 0.49), METAL)
+            part(world, (x - 0.58 + j * 0.58, 2.8, 0.91), (0.28, 0.44, 0.08), accent)
+        if i in (0, 2, 4):
+            part(world, (x + 0.65, 2.23, 1.32), (0.028, 1.42), METAL, "cylinder")
+            part(world, (x + 0.92, 2.23, 2.51), (0.28, 0.009, 0.124), accent)
+        if i in (1, 4):
+            part(world, (x, 3.91, 0.94), (1.49, 1.17, 1.03), INK)
+            part(world, (x, 3.91, 2.03), (1.63, 1.32, 0.065), accent)
+            for j in range(4):
+                part(
+                    world,
+                    (x - 0.83 + j * 0.53, 2.72, 1.48),
+                    (0.235, 0.013, 0.243),
+                    ".48 .68 .72",
+                )
         part(world, (x + 0.11, 0.87, 0.56), (0.29, 0.18, 0.56), INK)
         part(world, (x + 0.11, 0.87, 0.19), (0.35, 0.23, 0.19), METAL)
-        part(world, (x + 0.11, 0.87, 1.14), (0.31, 0.19, 0.032), TEAL)
+        part(world, (x + 0.11, 0.87, 1.14), (0.31, 0.19, 0.032), accent)
         button = world.find(f"body[@name='terminal{i}']")
         part(button, (0, 0.20, 0), (0.16, 0.19, 0.115), METAL)
         part(button, (0, -0.017, 0), (0.066, 0.003, 0.066), WHITE, euler="0 .785 0")
@@ -344,7 +477,7 @@ def depot(world):
             part(world, (x + dx, 1.18, 0.34), (0.059, 0.06, 0.20), AMBER)
         part(world, (x, 1.18, 1.64), (0.55, 0.065, 0.36), INK)
         part(world, (x, 1.16, 2.04), (0.79, 0.42, 0.045), METAL)
-        part(world, (x, 0.74, 2.04), (0.79, 0.012, 0.04), AMBER)
+        part(world, (x, 0.74, 2.04), (0.79, 0.012, 0.04), accent)
         part(world, (x - 0.29, 1.10, 1.64), (0.016, 0.012, 0.205), TEAL)
         for j in range(5):
             part(
@@ -384,6 +517,32 @@ def depot(world):
         part(world, (x, 0, 0.003), (0.035, 0.22, 0.002), WHITE)
 
 
+def textures(model):
+    """Generate mottled scree, turf and river colors in memory."""
+    import numpy as np
+    from PIL import Image
+
+    rng = np.random.default_rng(126)
+    for name, base in [
+        ("earth", [141, 121, 95]),
+        ("lichen", [91, 121, 59]),
+        ("ripple", [27, 115, 137]),
+    ]:
+        tex = model.texture(name)
+        noise = np.zeros((512, 512))
+        for size, amount in [(8, 11), (27, 9), (91, 10), (512, 16)]:
+            field = rng.standard_normal(
+                (size, max(2, size // 5) if name == "ripple" else size)
+            ).astype("f")
+            noise += amount * np.array(
+                Image.fromarray(field).resize((512, 512), Image.Resampling.BICUBIC)
+            )
+        start = tex.adr[0]
+        model.tex_data[start : start + 512 * 512 * 3] = (
+            np.clip(np.array(base) + noise[:, :, None], 0, 255).astype("uint8").ravel()
+        )
+
+
 class View:
     """A separate render model keeps cosmetic geometry out of the physics world."""
 
@@ -397,6 +556,7 @@ class View:
         self.model = mj.MjModel.from_xml_string(
             tostring(decorate(scene(seed), seed), encoding="unicode")
         )
+        textures(self.model)
         self.data = mj.MjData(self.model)
         self.renderer = mj.Renderer(
             self.model, height=height, width=width, max_geom=3000
@@ -407,6 +567,7 @@ class View:
 
         self.data.qpos[:] = qpos
         self.model.light_pos[0, :2] = (qpos[0] - 3.12, qpos[1] - 2.28)
+        self.model.site("tip4").pos[0] = self.data.joint("boom").qpos[0]
         mj.mj_forward(self.model, self.data)
         for i in range(5):
             color = (1, 0.05, 0.01, 1) if damage[i] > 10 else (0.03, 0.92, 0.8, 1)

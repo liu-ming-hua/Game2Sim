@@ -18,7 +18,7 @@ EXTRA = (
     "early_release",
     "highest",
 )
-FILMED = ("early_release", "highest")
+FILMED = ("early_release", "highest", "one_hand")
 
 
 def highest(robot):

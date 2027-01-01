@@ -61,7 +61,7 @@ def estimate(frame, station):
         residual = z[mask] - a @ [grade, bank, bias]
         rough.append(round(float(np.percentile(abs(residual), 90) * 1000)))
         banks.append(bank)
-        board.append((round(float(gap), 2), round(float(grade * 100), 1)))
+        board.append([round(float(gap), 2), round(float(grade * 100), 1)])
     return {
         "board": board,
         "rough_mm": rough,

@@ -493,7 +493,9 @@ def play(policy, seed, off=(), dt=0.002, record=True):
                 "tilt_deg": round(trip.tilt, 3),
                 "sway_deg": round(trip.sway, 3),
                 "peak_filtered_m_s2": round(trip.peak_acc, 3),
-                "positive_j_m": round(trip.work / max(trip.distance, 0.01), 3),
+                "positive_j_m": round(trip.work / trip.distance, 3)
+                if trip.distance
+                else None,
                 "mean_damage_pct": round(sum(g.damage) / 5, 4),
             },
         }

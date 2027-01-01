@@ -19,7 +19,7 @@ class Run:
             rows = []
             for line in log:
                 row = json.loads(line)
-                if row["t"] > 21.5:
+                if row["t"] > 32.0:
                     break
                 rows.append(row)
         self.rows = rows
@@ -70,12 +70,12 @@ def render():
     try:
         with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
             for frame in range(168):
-                t = 15 + frame / 20
+                t = 22 + frame / 20
                 image = Image.new("RGB", (1280, 720), INK)
                 draw = ImageDraw.Draw(image)
                 draw.text(
                     (28, 17),
-                    "RIDGE   V3     /     FIRST HANDOVER",
+                    "RIDGE   V4     /     FIRST HANDOVER",
                     font=font(24),
                     fill=BONE,
                 )
