@@ -1,5 +1,7 @@
 # Ridge relay with a Unitree G1
 
+> **V5 visual study** · [Bridge preview and reproduction](preview/README.md) · [Images and film](https://github.com/liu-ming-hua/Game2Sim/tree/2c73265e7e598ec6b6de2cef74a14492cb92093c). This branch preserves the V4 benchmark below.
+
 Lift a free case with both palms and carry a tall load over five mountain passes. The highest opening can lead onto unstable ground, while an easy climb may leave too little headroom. Lower one case at each station and keep every case within the 10% damage allowance.
 
 ## Task

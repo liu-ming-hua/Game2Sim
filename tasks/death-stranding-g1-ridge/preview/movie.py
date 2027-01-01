@@ -14,6 +14,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--threads", type=int, default=12)
+    parser.add_argument(
+        "--encode-only", action="store_true", help="Reuse all rendered frames"
+    )
     args = parser.parse_args()
     if not 1 <= args.jobs <= len(STEPS):
         parser.error("invalid job count")
@@ -36,8 +39,10 @@ def main():
             check=True,
         )
 
-    with ThreadPoolExecutor(args.jobs) as pool:
-        list(pool.map(render, range(args.jobs)))
+    if not args.encode_only:
+        with ThreadPoolExecutor(args.jobs) as pool:
+            list(pool.map(render, range(args.jobs)))
+    temp = OUT / "bridge-probe.partial.mp4"
     # Filenames are simulation ticks. Feed frames in simulation order.
     with subprocess.Popen(
         [
@@ -64,7 +69,7 @@ def main():
             "yuv420p",
             "-movflags",
             "+faststart",
-            str(OUT / "bridge-probe.mp4"),
+            str(temp),
         ],
         stdin=subprocess.PIPE,
     ) as proc:
@@ -73,6 +78,7 @@ def main():
         proc.stdin.close()
         if proc.wait():
             raise RuntimeError("ffmpeg failed")
+    temp.replace(OUT / "bridge-probe.mp4")
 
 
 if __name__ == "__main__":
