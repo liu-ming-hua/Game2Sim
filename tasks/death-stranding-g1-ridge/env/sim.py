@@ -3,7 +3,7 @@
 import gzip
 import json
 import math
-from contextlib import nullcontext
+from contextlib import ExitStack
 from pathlib import Path
 
 import mujoco as mj
@@ -213,12 +213,14 @@ class Tools:
 def play(policy, seed, off=(), dt=0.002, record=True):
     LOGS.mkdir(exist_ok=True)
     name = "-".join([policy.__name__, *sorted(off), str(seed)])
-    recording = (
-        gzip.open(LOGS / (name + ".jsonl.gz"), "wt", compresslevel=1)
-        if record
-        else nullcontext()
-    )
-    with recording as stream:
+    if Path(name).name != name:
+        raise ValueError("expected a simple trial name")
+    with ExitStack() as stack:
+        stream = None
+        if record:
+            stream = stack.enter_context(
+                gzip.open(LOGS / (name + ".jsonl.gz"), "wt", compresslevel=1)
+            )
         trip = Trip(seed, off, dt, stream)
         g = trip.game
         try:

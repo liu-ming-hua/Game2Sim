@@ -1,6 +1,5 @@
 """Ridge geometry. Layout generation does not require a physics installation."""
 
-import itertools
 from random import Random
 from xml.etree.ElementTree import SubElement as add
 
@@ -38,14 +37,14 @@ def describe(seed):
     problems = []
     xs = [x for x, _ in plan["portals"]]
     clearance = min(max(h) for _, h in plan["portals"])
-    if min(b - a for a, b in itertools.pairwise(xs)) < 4.7:
+    if min(b - a for a, b in zip(xs, xs[1:])) < 4.7:
         problems.append("too little space to change lanes")
     if clearance < 1.65 or any(
         sum(z > 1.6 for z in h) != 1 for _, h in plan["portals"]
     ):
         problems.append("bad overhead clearance")
     steps = plan["steps"]
-    if any(x + w >= x2 - w2 for (x, _, w), (x2, _, w2) in itertools.pairwise(steps)):
+    if any(x + w >= x2 - w2 for (x, _, w), (x2, _, w2) in zip(steps, steps[1:])):
         problems.append("overlapping stone slabs")
     return {
         "objects": 5,
