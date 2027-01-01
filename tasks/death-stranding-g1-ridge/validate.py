@@ -2,17 +2,39 @@
 
 import argparse
 import csv
+import json
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 from env.sim import play
 from policies import plans
 
 
+def highest(robot):
+    while not robot.done:
+        gaps = [h for h, _ in robot.board]
+        robot.cross(gaps.index(max(gaps)))
+        if robot.done:
+            return
+        robot.dock()
+        robot.confirm()
+        if not robot.collect():
+            return
+
+
 def run(job):
-    kind, policy, seed, off, step = job
-    result = play(getattr(plans, policy), seed, off, dt=step, record=False)
+    if job[0] == "highest":
+        _, policy, seed, off, step = job
+        result = play(highest, seed, record=seed == 0)
+        if seed == 0:
+            Path("results/highest-0.jsonl").write_text(
+                "".join(json.dumps(e) + "\n" for e in result["events"])
+            )
+    else:
+        _, policy, seed, off, step = job
+        result = play(getattr(plans, policy), seed, off, dt=step, record=False)
     return [
-        kind,
+        job[0],
         policy,
         seed,
         ",".join(off),
@@ -44,6 +66,7 @@ def main():
     jobs += [
         ("terminal_off", "shortcut", seed, ["terminal"], 0.002) for seed in range(16)
     ]
+    jobs += [("highest", "highest", seed, [], 0.002) for seed in range(16)]
     with (
         ProcessPoolExecutor(args.workers) as pool,
         open("results/validation.csv", "w", newline="") as out,

@@ -31,7 +31,7 @@ def font(size, mono=False):
     )
 
 
-def camera(view, row, portals):
+def camera(view, row, portals, side=False):
     x, y = row["qpos"][:2]
     c = mj.MjvCamera()
     near = min(abs(x - stop) for stop in STOPS)
@@ -42,6 +42,10 @@ def camera(view, row, portals):
     # Move alongside the stack while it passes each low bar.
     proximity = max(math.exp(-(((x - pos - 0.43) / 1.05) ** 2)) for pos, _ in portals)
     c.azimuth = 27 + 59 * max(proximity, station)
+    if side:
+        c.azimuth = 79
+        c.elevation = -16
+        c.distance = 4.1
     # Cut away the nearest cosmetic post for the external camera only.
     m = view.model
     post = (
@@ -120,6 +124,8 @@ def render(plan, seed, seconds):
     with gzip.open(LOGS / (name + ".jsonl.gz")) as f:
         rows = [json.loads(line) for line in f]
     trace = Path(f"results/traces/{name}-0.jsonl")
+    if plan == "highest":
+        trace = Path(f"results/highest-{seed}.jsonl")
     events = [e for row in rows for e in row["events"]]
     if events != [json.loads(line) for line in trace.read_text().splitlines()]:
         raise ValueError("recording does not match trial trace")
@@ -174,13 +180,14 @@ def render(plan, seed, seconds):
                 x = row["qpos"][0]
                 speed = (
                     1
-                    if x < 2.45
+                    if plan == "highest"
+                    or x < 2.45
                     or any(-1.8 < x - stop < 0.52 for stop in STOPS)
                     or any(-1.95 < x - p < 1.1 for p, _ in portals)
                     else 3
                 )
                 view.update(row["qpos"], row["damage"])
-                main = camera(view, row, portals)
+                main = camera(view, row, portals, plan == "highest")
                 inset.update_scene(view.data, camera="eyes")
                 eye = Image.fromarray(inset.render())
                 result = events[-1]["event"] if i == len(rows) - 1 else ""
@@ -214,7 +221,7 @@ def render(plan, seed, seconds):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("plan", choices=["win", "lose", "shortcut"])
+    parser.add_argument("plan", choices=["win", "lose", "shortcut", "highest"])
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--seconds", type=int)
     args = parser.parse_args()

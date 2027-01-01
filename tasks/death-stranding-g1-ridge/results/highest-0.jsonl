@@ -1,0 +1,3 @@
+{"event": "route", "t": 0.0, "score": 0, "station": 0, "lane": 0, "load_kg": 1.991}
+{"event": "push_gate", "t": 1.928, "score": 0, "link": "torso_collision"}
+{"event": "fall", "t": 5.916, "score": 0}
