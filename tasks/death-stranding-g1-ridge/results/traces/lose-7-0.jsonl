@@ -1,0 +1,19 @@
+{"event": "route", "t": 0.0, "score": 0, "portal": 0, "lane": 1}
+{"event": "push_gate", "t": 3.318, "score": 0, "link": "torso_collision"}
+{"event": "passed", "t": 11.04, "score": 0, "portal": 0, "y_m": -0.0}
+{"event": "route", "t": 11.04, "score": 0, "portal": 1, "lane": 1}
+{"event": "impact", "t": 19.742, "score": 0, "case": 4, "obstacle": "flap1_1", "impulse_ns": 0.0136}
+{"event": "impact", "t": 19.752, "score": 0, "case": 3, "obstacle": "flap1_1", "impulse_ns": 0.01869}
+{"event": "passed", "t": 20.48, "score": 0, "portal": 1, "y_m": -0.003}
+{"event": "route", "t": 20.48, "score": 0, "portal": 2, "lane": 1}
+{"event": "passed", "t": 29.14, "score": 0, "portal": 2, "y_m": 0.0}
+{"event": "route", "t": 29.14, "score": 0, "portal": 3, "lane": 1}
+{"event": "passed", "t": 38.74, "score": 0, "portal": 3, "y_m": -0.028}
+{"event": "dock", "t": 46.62, "score": 0, "in_bay": true}
+{"event": "press", "t": 47.742, "score": 0, "in_bay": true, "travel_m": 0.1025}
+{"event": "delivered", "t": 47.742, "score": 1, "case": 0, "intact": true}
+{"event": "delivered", "t": 47.742, "score": 2, "case": 1, "intact": true}
+{"event": "delivered", "t": 47.742, "score": 3, "case": 2, "intact": true}
+{"event": "delivered", "t": 47.742, "score": 3, "case": 3, "intact": false}
+{"event": "delivered", "t": 47.742, "score": 3, "case": 4, "intact": false}
+{"event": "condition_failed", "t": 47.742, "score": 3, "damaged": [3, 4]}

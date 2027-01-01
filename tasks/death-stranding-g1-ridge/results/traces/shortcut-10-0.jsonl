@@ -1,0 +1,11 @@
+{"event": "route", "t": 0.0, "score": 0, "portal": 0, "lane": 1}
+{"event": "push_gate", "t": 3.318, "score": 0, "link": "torso_collision"}
+{"event": "passed", "t": 11.14, "score": 0, "portal": 0, "y_m": -0.018}
+{"event": "route", "t": 11.14, "score": 0, "portal": 1, "lane": 0}
+{"event": "passed", "t": 20.48, "score": 0, "portal": 1, "y_m": 1.211}
+{"event": "route", "t": 20.48, "score": 0, "portal": 2, "lane": 2}
+{"event": "passed", "t": 30.52, "score": 0, "portal": 2, "y_m": -1.164}
+{"event": "route", "t": 30.52, "score": 0, "portal": 3, "lane": 0}
+{"event": "passed", "t": 39.46, "score": 0, "portal": 3, "y_m": 1.203}
+{"event": "dock", "t": 47.0, "score": 0, "in_bay": true}
+{"event": "unconfirmed", "t": 47.0, "score": 0, "reason": "policy stopped without delivery"}

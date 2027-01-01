@@ -30,6 +30,12 @@ python "$S/check_task.py" "$T" --strict
 ## Results
 
 <!-- results -->
+| Condition | Plan | Completed | Timeouts | Mean time (s) | Mean score of the game | Mean benchmark score |
+|---|---|---|---|---|---|---|
+| Winning plan | `win` | 16/16 | 0 | 48.52 | 5 | 100 |
+| Losing plan | `lose` | 0/16 | 0 | 48.26 | 3 | 60 |
+| Losing plan, tested rule off | `lose` | 16/16 | 0 | 48.26 | 3 | 60 |
+| Shortcut | `shortcut` | 0/16 | 0 | 47.39 | 0 | 0 |
 <!-- /results -->
 
 ## Work record
