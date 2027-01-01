@@ -1,9 +1,10 @@
 """Offscreen-only alpine relay station. Physics never imports this module."""
 
+from math import cos, sin
 from random import Random
 from xml.etree.ElementTree import SubElement as add
 
-from env.scene import GATE, LANES, layout
+from env.scene import GATE, LANES, STOPS, layout
 
 INK = ".10 .15 .19"
 METAL = ".34 .42 .45"
@@ -37,15 +38,15 @@ def decorate(xml, seed):
     asset = xml.find("asset")
     visual = add(xml, "visual")
     add(visual, "global", offwidth="1280", offheight="720", fovy="43")
-    add(visual, "quality", offsamples="2", shadowsize="1536")
+    add(visual, "quality", offsamples="2", shadowsize="2048")
     add(
         visual,
         "map",
         znear=".001",
         zfar="8",
-        fogstart=".24",
-        fogend="1.3",
-        shadowscale="1",
+        fogstart=".08",
+        fogend=".53",
+        shadowclip=".34",
     )
     add(visual, "rgba", fog=".75 .84 .86 1")
     add(
@@ -69,11 +70,11 @@ def decorate(xml, seed):
         world,
         "light",
         pos="0 0 6",
-        dir=".65 .5 -1",
+        dir=".52 .38 -1",
         directional="true",
         diffuse=".76 .7 .58",
         specular=".24 .25 .25",
-        castshadow="false",
+        castshadow="true",
     )
     pelvis = world.find(".//body[@name='pelvis']")
     pelvis.remove(pelvis.find("light"))
@@ -101,17 +102,55 @@ def decorate(xml, seed):
             "cylinder",
             euler="1.5708 0 0",
         )
-    for i, (x, heights) in enumerate(layout(seed)["portals"]):
+    plan = layout(seed)
+    for i, (x, rises) in enumerate(plan["paths"]):
+        for j, rise in enumerate(rises):
+            for side in (-1, 1):
+                hill = world.find(f"geom[@name='hill{i}_{j}_{side}']")
+                hill.set(
+                    "rgba", (".42 .42 .36" if rise < 0.3 else ".34 .34 .29") + " 1"
+                )
+                # Edge paint follows the bank and the grade.
+                for edge in (-1, 1):
+                    a, b, c = map(float, hill.get("pos").split())
+                    bank, angle, _ = map(float, hill.get("euler").split())
+                    part(
+                        world,
+                        (
+                            a + 0.046 * sin(angle),
+                            b
+                            + edge * 0.532 * cos(bank)
+                            - 0.046 * sin(bank) * cos(angle),
+                            c
+                            + edge * 0.532 * sin(bank)
+                            + 0.046 * cos(bank) * cos(angle),
+                        ),
+                        (0.74, 0.012, 0.001),
+                        ".78 .72 .54",
+                        euler=hill.get("euler"),
+                    )
+        if i >= 2:
+            continue
+        heights = plan["portals"][i][1]
         for sign in (-1, 1):
             y = 1.945 * sign
-            part(world, (x, y, 1.04), (0.081, 0.079, 1.04), INK)
+            part(world, (x, y, 1.33), (0.081, 0.079, 1.33), INK)
             part(world, (x, y, 0.13), (0.16, 0.13, 0.13), METAL)
             for z in (0.68, 1.93):
                 part(world, (x, y, z), (0.083, 0.081, 0.09), AMBER)
-        part(world, (x, 0, 2.11), (0.075, 2.04, 0.078), INK)
+        part(world, (x, 0, 2.68), (0.075, 2.04, 0.078), INK)
         for j, (y, h) in enumerate(zip(LANES, heights)):
             flap = world.find(f"body[@name='flap{i}_{j}']")
-            length = 2.05 - h
+            length = 2.12 - h
+            pivot = 2.12 + rises[j]
+            for sign in (-1, 1):
+                part(
+                    world,
+                    (x, y + sign * 0.46, (pivot + 2.68) / 2),
+                    (0.024, 0.024, (2.68 - pivot) / 2),
+                    INK,
+                )
+            part(world, (x, y, pivot), (0.047, 0.557, 0.032), METAL)
             flap.find("geom").set("rgba", METAL + " 1")
             part(flap, (0, 0, -length + 0.037), (0.025, 0.585, 0.037), AMBER)
             for k in range(-4, 5):
@@ -125,7 +164,12 @@ def decorate(xml, seed):
             for s in (-1, 1):
                 part(flap, (0, 0.48 * s, -length / 2), (0.026, 0.019, length / 2), INK)
             part(flap, (-0.024, 0, -0.071), (0.003, 0.181, 0.024), WHITE)
-            part(world, (x - 0.076, y, 2.115), (0.006, 0.49, 0.018), WHITE)
+            part(world, (x - 0.076, y, 2.685), (0.006, 0.49, 0.018), WHITE)
+    for i in range(5):
+        # Upper hold points and guides on the moving backpack.
+        rack = world.find(".//body[@name='rack']")
+        for s in (-1, 1):
+            part(rack, (-0.019, s * 0.097, i * 0.113), (0.009, 0.013, 0.048), METAL)
     landscape(world, asset)
     depot(world)
     return xml
@@ -143,7 +187,7 @@ def landscape(world, asset):
             scale=vec([0.49 - i * 0.09, 0.49 - i * 0.09, 1.1 - 0.11 * i]),
         )
     for side in (-1, 1):
-        for i in range(-2, 18):
+        for i in range(-2, 30):
             x = i * 2.0 + rng.random()
             y = side * rng.uniform(4.4, 8.6)
             part(world, (x, y, 0), (0.078, 0.79), INK, "cylinder")
@@ -157,8 +201,8 @@ def landscape(world, asset):
                     mesh=f"fir{j}",
                     euler="0 0 .74",
                 )
-        for j in range(38):
-            x = rng.uniform(-2, 30)
+        for j in range(60):
+            x = rng.uniform(-2, 54)
             y = side * rng.uniform(3.2, 6.7)
             part(
                 world,
@@ -171,11 +215,11 @@ def landscape(world, asset):
                 rng.choice([".30 .37 .38", ".49 .54 .54", ".22 .29 .29"]),
                 euler=vec([rng.uniform(0, 0.44), rng.uniform(0, 0.64), rng.random()]),
             )
-    for i in range(26):
-        x = rng.uniform(-7, 42)
+    for i in range(38):
+        x = rng.uniform(-7, 62)
         y = rng.choice([-1, 1]) * rng.uniform(12, 17)
-        if i > 17:
-            x, y = rng.uniform(33, 40), rng.uniform(-16, 16)
+        if i > 28:
+            x, y = rng.uniform(57, 63), rng.uniform(-16, 16)
         h = rng.uniform(3, 9)
         for n, (fraction, rgb) in enumerate(
             [(1.0, ".31 .46 .54"), (0.29, ".85 .9 .91")]
@@ -191,44 +235,82 @@ def landscape(world, asset):
             )
             part(
                 world,
-                (x, y, h * (1 - fraction)),
+                (x, y, h * (1 - fraction) + n * 0.055),
                 (0.1,),
                 rgb,
                 "mesh",
                 mesh=name,
                 euler=f"0 0 {i * 0.37}",
             )
-    part(world, (13, 0, -0.041), (16, 2.01, 0.042), ".47 .46 .39")
+    part(world, (25, 0, -0.041), (29, 2.01, 0.042), ".47 .46 .39")
     for sign in [-1, 1]:
-        part(world, (13, sign * 1.935, 0.002), (16, 0.023, 0.002), WHITE)
-        for i in range(14):
+        part(world, (25, sign * 1.935, 0.002), (29, 0.023, 0.002), WHITE)
+        for i in range(27):
             part(world, (i * 2, sign * 2.17, 0.16), (0.047, 0.047, 0.16), INK)
             part(world, (i * 2, sign * 2.17, 0.29), (0.052, 0.052, 0.044), AMBER)
 
 
 def depot(world):
-    part(world, (27.62, 0, 1.39), (0.76, 2.51, 1.39), INK)
-    for i in range(-11, 12):
-        part(
-            world,
-            (26.85, i * 0.21, 1.31),
-            (0.018, 0.092, 1.25),
-            METAL if abs(i) > 4 else INK,
-        )
-    for y in (-2.42, 2.42):
-        part(world, (26.79, y, 1.34), (0.08, 0.095, 1.32), AMBER)
-        part(world, (26.7, y, 1.5), (0.018, 0.091, 0.48), WHITE)
-    part(world, (26.91, 0, 2.78), (0.99, 2.65, 0.09), METAL)
-    part(world, (25.92, 0, 2.77), (0.021, 2.65, 0.04), TEAL)
-    part(world, (26.72, 0.2, 0.91), (0.106, 0.47, 0.79), INK)
-    part(world, (26.59, 0.2, 1.46), (0.024, 0.38, 0.096), TEAL)
-    part(world, (26.59, 0.2, 0.91), (0.024, 0.31, 0.25), METAL)
-    button = world.find("body[@name='terminal']")
-    part(button, (0.173, 0, 0), (0.146, 0.17, 0.115), METAL)
-    part(button, (-0.017, 0, 0), (0.004, 0.054, 0.054), WHITE, euler=".785 0 0")
-    for y in (-0.65, 0.65):
-        part(world, (25.81, y, 0.006), (0.72, 0.026, 0.004), TEAL)
-    part(world, (25.09, 0, 0.006), (0.026, 0.676, 0.004), TEAL)
+    # A separate illuminated station and receiver mat per parcel.
+    for i, x in enumerate(STOPS):
+        part(world, (x + 0.11, 0.87, 0.56), (0.29, 0.18, 0.56), INK)
+        part(world, (x + 0.11, 0.87, 0.19), (0.35, 0.23, 0.19), METAL)
+        part(world, (x + 0.11, 0.87, 1.14), (0.31, 0.19, 0.032), TEAL)
+        button = world.find(f"body[@name='terminal{i}']")
+        part(button, (0, 0.20, 0), (0.16, 0.19, 0.115), METAL)
+        part(button, (0, -0.017, 0), (0.066, 0.003, 0.066), WHITE, euler="0 .785 0")
+        # Open steel canopy, with the stop number facing the chase camera.
+        for dx in [-0.54, 0.54]:
+            part(world, (x + dx, 1.18, 1.01), (0.054, 0.055, 1.01), INK)
+            part(world, (x + dx, 1.18, 0.34), (0.059, 0.06, 0.20), AMBER)
+        part(world, (x, 1.18, 1.64), (0.55, 0.065, 0.36), INK)
+        part(world, (x, 1.16, 2.04), (0.79, 0.42, 0.045), METAL)
+        part(world, (x, 0.74, 2.04), (0.79, 0.012, 0.04), AMBER)
+        part(world, (x - 0.29, 1.10, 1.64), (0.016, 0.012, 0.205), TEAL)
+        for j in range(5):
+            part(
+                world,
+                (x - 0.19 + j * 0.098, 1.10, 1.36),
+                (0.036, 0.01, 0.019),
+                AMBER if j <= i else METAL,
+            )
+        segments = [
+            (0, 0.2),
+            (0.11, 0.1),
+            (0.11, -0.1),
+            (0, -0.2),
+            (-0.11, -0.1),
+            (-0.11, 0.1),
+            (0, 0),
+        ]
+        for k in ("12", "01643", "01623", "5612", "05623")[i]:
+            dx, dz = segments[int(k)]
+            part(
+                world,
+                (x + 0.06 + dx, 1.10, 1.67 + dz),
+                (0.111 if dx == 0 else 0.018, 0.012, 0.018 if dx == 0 else 0.091),
+                WHITE,
+            )
+        center = x - 1.39
+        for s in [-1, 1]:
+            part(world, (center, s * 0.63, 0.005), (0.70, 0.016, 0.001), TEAL)
+            part(world, (center + s * 0.68, 0, 0.005), (0.016, 0.64, 0.001), TEAL)
+            for side in [-1, 1]:
+                part(
+                    world,
+                    (center + s * 0.56, side * 0.56, 0.006),
+                    (0.11, 0.025, 0.001),
+                    WHITE,
+                )
+        for r in [0.18, 0.09]:
+            part(
+                world,
+                (center, 0, 0.006 - r * 0.006),
+                (r, 0.0006),
+                WHITE if r > 0.1 else TEAL,
+                "cylinder",
+            )
+        part(world, (x, 0.0, 0.003), (0.035, 0.22, 0.002), WHITE)
 
 
 class View:
@@ -249,16 +331,17 @@ class View:
             self.model, height=height, width=width, max_geom=3000
         )
 
-    def update(self, qpos, damaged):
+    def update(self, qpos, damage):
         import mujoco as mj
 
         self.data.qpos[:] = qpos
+        self.model.light_pos[0, :2] = (qpos[0] - 3.12, qpos[1] - 2.28)
         mj.mj_forward(self.model, self.data)
         for i in range(5):
-            color = (1, 0.05, 0.01, 1) if i in damaged else (0.03, 0.92, 0.8, 1)
+            color = (1, 0.05, 0.01, 1) if damage[i] > 10 else (0.03, 0.92, 0.8, 1)
             self.model.geom(f"indicator{i}").rgba[:] = color
             self.model.geom(f"box{i}").rgba[:3] = (
-                (0.76, 0.11, 0.04) if i in damaged else (0.89, 0.48, 0.06)
+                (0.76, 0.11, 0.04) if damage[i] > 10 else (0.89, 0.48, 0.06)
             )
 
     def eyes(self):

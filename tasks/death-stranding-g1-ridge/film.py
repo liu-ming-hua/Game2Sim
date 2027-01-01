@@ -12,7 +12,7 @@ import mujoco as mj
 from PIL import Image, ImageDraw, ImageFont
 
 from env.look import View
-from env.scene import DOCK, layout
+from env.scene import DOCK, STOPS, layout
 from env.sim import LOGS
 
 FPS = 20
@@ -34,12 +34,14 @@ def font(size, mono=False):
 def camera(view, row, portals):
     x, y = row["qpos"][:2]
     c = mj.MjvCamera()
-    c.lookat[:] = (x + 0.36, y, 0.72)
-    c.distance = 3.48
-    c.elevation = -11
+    near = min(abs(x - stop) for stop in STOPS)
+    station = math.exp(-((near / 1.7) ** 2))
+    c.lookat[:] = (x + 0.4 - 0.84 * station, y, 0.76 + 0.75 * (row["qpos"][2] - 0.78))
+    c.distance = 3.65 + 0.21 * station
+    c.elevation = -14 - 4 * station
     # Move alongside the stack while it passes each low bar.
     proximity = max(math.exp(-(((x - pos - 0.43) / 1.05) ** 2)) for pos, _ in portals)
-    c.azimuth = 34 + 54 * max(proximity, min(1, max(0, (x - 24) / 1.5)))
+    c.azimuth = 27 + 59 * max(proximity, station)
     # Cut away the nearest cosmetic post for the external camera only.
     m = view.model
     post = (
@@ -61,7 +63,7 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         draw.text((x, y), msg, fill=color, font=font(size, mono), anchor="lm")
 
     draw.rounded_rectangle((22, 20, 442, 98), 9, fill=INK)
-    text(38, 44, "RIDGE  /  05     G1 DELIVERY", 22)
+    text(38, 44, "RIDGE   V2    /    G1 RELAY", 22)
     text(
         38,
         76,
@@ -81,37 +83,35 @@ def frame(main, eye, plan, seed, row, portals, speed, result, hit):
         px = int(x / DOCK * 1280)
         draw.rectangle((px - 2, 621, px + 2, 633), fill=BONE)
     action = row["action"]
+    i = min(row["station"], 4)
+    x = row["qpos"][0]
     if result:
         text(
-            26,
-            672,
+            28,
+            655,
             result.replace("_", " ").upper(),
-            26,
+            24,
             MINT if result == "order_complete" else CORAL,
         )
     elif hit:
-        text(26, 672, "CARGO IMPACT", 26, CORAL)
+        text(28, 655, "CARGO IMPACT", 24, CORAL)
     elif action.startswith("cross"):
         lane = int(action[-1])
-        idx = next(
-            (i for i, (x, _) in enumerate(portals) if row["qpos"][0] < x + 0.65), 3
-        )
         text(
-            26, 657, f"PASS  {idx + 1}    /    " + ["LEFT", "CENTER", "RIGHT"][lane], 22
+            28, 655, f"RIDGE  {i + 1}    /    " + ["LEFT", "CENTER", "RIGHT"][lane], 22
         )
-        heights = "    ".join(f"{value:.2f}" for value in portals[idx][1])
-        text(26, 693, "GAPS (m)   " + heights, 16, GREY, True)
     else:
-        text(26, 673, action.upper(), 24)
-    text(474, 654, "CASES    /    BOTTOM TO TOP", 15, GREY, True)
-    for i in range(5):
-        color = CORAL if i in row["damaged"] else MINT
-        draw.rounded_rectangle((474 + i * 56, 672, 522 + i * 56, 703), 4, fill=color)
-        text(492 + i * 56, 688, str(i + 1), 16, INK)
-    text(822, 657, "INTACT", 16, GREY, True)
-    text(822, 689, f"{5 - len(row['damaged'])} / 5", 24)
-    text(1034, 657, "DELIVERY SCORE", 16, GREY, True)
-    text(1034, 689, f"{row['score']} / 5", 24, GOLD)
+        text(28, 655, f"STOP  {i + 1}    /    " + action.upper(), 22)
+    text(28, 691, f"{max(0, x):04.1f} m   {row['mass']:.2f} kg ON RACK", 17, GREY, True)
+    text(441, 653, "DAMAGE   /   TOP TO BOTTOM", 15, GREY, True)
+    for k, pct in enumerate(reversed(row["damage"])):
+        color = CORAL if pct > 10 else MINT
+        draw.rounded_rectangle((440 + k * 70, 672, 505 + k * 70, 703), 4, fill=color)
+        text(448 + k * 70, 688, f"{pct:4.1f}%" if pct < 100 else "100%", 15, INK, True)
+    text(844, 655, "DELIVERED", 16, GREY, True)
+    text(844, 690, f"{row['station']} / 5", 24)
+    text(1041, 655, "ACCEPTED", 16, GREY, True)
+    text(1041, 690, f"{row['score']} / 5", 24, GOLD)
     return main
 
 
@@ -124,7 +124,12 @@ def render(plan, seed, seconds):
     if events != [json.loads(line) for line in trace.read_text().splitlines()]:
         raise ValueError("recording does not match trial trace")
     out = LOGS / (name + ("-sample" if seconds else "") + ".mp4")
-    portals = layout(seed)["portals"]
+    plan_data = layout(seed)
+    portals = plan_data["paths"]
+    for sample in rows:
+        sample["mass"] = sum(
+            m for m, on in zip(plan_data["masses"], sample["ties"]) if on
+        )
     view = View(seed, 720, 1280)
     inset = mj.Renderer(view.model, height=180, width=312, max_geom=3000)
     impacts = [e["t"] for e in events if e["event"] == "impact"]
@@ -170,11 +175,11 @@ def render(plan, seed, seconds):
                 speed = (
                     1
                     if x < 2.45
-                    or x > 24
-                    or any(-1.25 < x - p < 0.95 for p, _ in portals)
+                    or any(-1.8 < x - stop < 0.52 for stop in STOPS)
+                    or any(-1.95 < x - p < 1.1 for p, _ in portals)
                     else 3
                 )
-                view.update(row["qpos"], row["damaged"])
+                view.update(row["qpos"], row["damage"])
                 main = camera(view, row, portals)
                 inset.update_scene(view.data, camera="eyes")
                 eye = Image.fromarray(inset.render())
