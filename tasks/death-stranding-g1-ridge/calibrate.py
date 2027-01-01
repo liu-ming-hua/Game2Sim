@@ -26,7 +26,7 @@ def walk(args):
             pos=f"{3 + 0.775 * sign + 0.05 * math.sin(angle)} 0 {rise / 2 - 0.05 * math.cos(angle)}",
             euler=f"0 {angle} 0",
         )
-    w = Walker(xml)
+    w = Walker(xml,preloaded=True)
     d = w.d
     v = d.joint("parcel4").qvel[:3]
     previous = v.copy()

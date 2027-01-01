@@ -13,25 +13,31 @@ def choose(board, height, straight, surface=None):
 
 
 def deliver(robot, *, ignore=False, skip=False, mode="adaptive", early=False):
+    if not robot.load():
+        return
+    from policies.vision import estimate
+
     while not robot.done:
-        s = robot.surface
-        lane = choose(robot.board, robot.height, ignore, s)
+        s = estimate(robot.scan(), robot.station)
+        if s is None:
+            return
+        lane = choose(s["board"], robot.height, ignore, s)
         cruise = 0.91
         risk = (
             abs(s["bank_deg"]) / 3
             + s["rough_mm"][lane] / 20
-            + int(s["width_m"] < 0.8)
-            + s["load_kg"] / 2
+            + int(robot.station == 2)
+            + robot.load_kg / 2
         )
         speed = round(max(0.77, 0.87 - 0.05 * risk), 2)
         if mode == "v2":
-            lane = choose(robot.board, robot.height, False)
+            lane = choose(s["board"], robot.height, False)
             speed = cruise
         if mode == "fastest":
             speed = cruise = 1.17
         if mode == "no_slowdown":
             speed = cruise
-        robot.cross(lane, speed, cruise, mode not in ("no_balance", "v2"))
+        robot.cross(lane, s, speed, cruise, mode not in ("no_balance", "v2"))
         if robot.done:
             return
         robot.dock()
@@ -77,3 +83,7 @@ def early_release(robot):
 
 def nothing(robot):
     robot.wait(2)
+
+
+def one_hand(robot):
+    robot.load(single=True)

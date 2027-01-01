@@ -48,7 +48,8 @@ def layout(seed):
     ports[3] = (fourth[0], late_gaps)
     gravel = [[round(rng.uniform(0.009, 0.022), 4) for _ in range(4)] for _ in LANES]
     return {
-        "version": 3,
+        "version": 4,
+        "bends": [round(rng.uniform(-0.18, 0.18), 3) for _ in STOPS],
         "gravel": gravel,
         "paths": paths,
         "portals": ports,
@@ -98,6 +99,19 @@ def scene(seed):
         )
     for i, (x, rises) in enumerate(plan["paths"]):
         for j, (y, h) in enumerate(zip(LANES, rises)):
+            y += plan["bends"][i]
+            for sign in [-1, 1]:
+                add(
+                    world,
+                    "geom",
+                    name=f"stripe{i}_{j}_{sign}",
+                    type="box",
+                    size=".025 .035 .095",
+                    pos=f"{x} {y + sign * 0.35} {h + 0.08}",
+                    rgba=".08 .78 .85 1",
+                    contype="0",
+                    conaffinity="0",
+                )
             for s in (-1, 1):
                 span = RUN if i != 4 else RUN + s * 0.23
                 angle = s * atan(h / span)
@@ -161,6 +175,7 @@ def scene(seed):
     )
     for i, (x, heights) in plan["portals"].items():
         for j, (y, h) in enumerate(zip(LANES, heights)):
+            y += plan["bends"][i]
             name = f"flap{i}_{j}"
             pivot = 2.12 + plan["paths"][i][1][j]
             body = add(world, "body", name=name, pos=f"{x} {y} {pivot}")

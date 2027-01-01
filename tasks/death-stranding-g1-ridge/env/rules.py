@@ -57,6 +57,7 @@ class Game:
             "unconfirmed",
             "abandoned",
             "missed_pad",
+            "missed_load",
         ):
             self.over = True
             self.timed_out = event == "watchdog"

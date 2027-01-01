@@ -146,11 +146,62 @@ def pack_xml(masses):
             torquescale=".18",
             solref=".005 1",
         )
+    # The top clamp extends over the operator for pickup at dispatch.
+    clamp = world.find(".//body[@name='clamp4']")
+    add(
+        clamp,
+        "joint",
+        name="boom",
+        type="slide",
+        axis="1 0 0",
+        range="-.01 .69",
+        armature=".048",
+        damping="48",
+    )
+    add(
+        motors,
+        "position",
+        joint="boom",
+        kp="1800",
+        forcerange="-45 45",
+        ctrlrange="0 .69",
+    )
+    clamp.find("joint").set("range", "-.20 1.09")
+    motors.findall("position")[9].set("ctrlrange", "-.20 1.09")
+    ties[4].set("active", "false")
+    world.find("body[@name='case4']").set("pos", ".322 0 .872")
+    table = add(world, "body", name="table", pos=".322 0 .777")
+    add(
+        table,
+        "joint",
+        name="feed",
+        type="slide",
+        axis="0 1 0",
+        range="0 1.8",
+        damping="32",
+    )
+    add(
+        table,
+        "geom",
+        name="bench",
+        type="box",
+        size=".106 .046 .03",
+        mass="1",
+        rgba=".12 .27 .29 1",
+    )
+    add(
+        motors,
+        "position",
+        joint="feed",
+        kp="900",
+        forcerange="-60 60",
+        ctrlrange="0 1.8",
+    )
     return xml
 
 
 class Walker:
-    def __init__(self, xml, dt=0.002):
+    def __init__(self, xml, dt=0.002, *, preloaded=False):
         self.m = m = mj.MjModel.from_xml_string(ET.tostring(xml, encoding="unicode"))
         self.d = d = mj.MjData(m)
         self.net, names, self.home, self.kp, self.kd, self.scale = controller()
@@ -166,7 +217,11 @@ class Walker:
         d.qpos[2] -= (d.geom_xpos[sole, 2] - m.geom_size[sole, 0]).min()
         mj.mj_forward(m, d)
 
-        for i in range(5):
+        if preloaded:
+            # Isolated six-meter calibration track has no loading phase.
+            d.eq_active[4] = 1
+            d.joint("feed").qpos[0] = d.ctrl[40] = 1.8
+        for i in range(5 if preloaded else 4):
             rack = d.body(f"clamp{i}")
             pose = d.joint(f"parcel{i}").qpos
             pose[:3] = rack.xpos + rack.xmat.reshape(3, 3) @ m.eq_data[i, 3:6]

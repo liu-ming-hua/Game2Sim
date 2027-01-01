@@ -1,8 +1,10 @@
 """One continuous physical journey per trial, from a seeded map to the receiving bay."""
 
+import base64
 import gzip
 import json
 import math
+import zlib
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -12,9 +14,10 @@ import numpy as np
 from env.detect import Detector
 from env.porter import Walker
 from env.rules import Game
-from env.scene import LANES, RUN, STOPS, layout, scene
+from env.scene import LANES, STOPS, layout, scene
+from env.sensor import capture
 
-LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v3"
+LOGS = Path(__file__).resolve().parents[1] / "recordings" / "v4"
 
 
 class Trip:
@@ -88,6 +91,14 @@ class Trip:
             "rack_rad": d.qpos[36:38].tolist(),
             "work_j": round(self.work, 4),
         }
+        if hasattr(self, "sample"):
+            row["sensor"] = {
+                k: base64.b64encode(zlib.compress(self.sample[k].tobytes(), 1)).decode(
+                    "ascii"
+                )
+                for k in ("rgb", "depth_m")
+            }
+            del self.sample
         self.written = len(self.game.events)
         self.log.write(json.dumps(row, separators=(",", ":")) + "\n")
 
@@ -102,7 +113,8 @@ class Trip:
         self.n += 1
         g.tick(self.dt)
         self.work += (
-            float(np.maximum(0, d.actuator_force * d.actuator_velocity).sum()) * self.dt
+            float(np.maximum(0, d.actuator_force[:-1] * d.actuator_velocity[:-1]).sum())
+            * self.dt
         )
         if self.fall_time is not None:
             if g.seconds - self.fall_time >= 0.8:
@@ -237,6 +249,7 @@ class Trip:
 class Tools:
     def __init__(self, trip):
         self._trip = trip
+        self._crest = 5
         self._crossed = False
         self.cruise = self.speed = 0.91
 
@@ -253,29 +266,16 @@ class Tools:
         return round(max(1.34, 1.55 - 0.144 * self.station), 2)
 
     @property
-    def board(self):
-        plan = self._trip.plan
-        i = self.station
-        gaps = plan["portals"][i][1] if i in plan["portals"] else [9.99] * 3
-        return tuple(
-            (round(h, 2), round(100 * r / (RUN - 0.23 if i == 4 else RUN), 1))
-            for h, r in zip(gaps, plan["paths"][i][1])
-        )
+    def load_kg(self):
+        return round(sum(self._trip.plan["masses"][: 5 - self.station]), 3)
 
-    @property
-    def surface(self):
-        plan = self._trip.plan
-        rough = (
-            [round(1000 * max(r)) for r in plan["gravel"]]
-            if self.station == 1
-            else [0] * 3
-        )
-        return {
-            "rough_mm": rough,
-            "bank_deg": round(math.degrees(plan["banks"][self.station]), 1),
-            "width_m": 0.74 if self.station == 2 else 1.158,
-            "load_kg": round(sum(plan["masses"][: 5 - self.station]), 3),
-        }
+    def scan(self):
+        t = self._trip
+        frame = capture(t.m, t.d)
+        if t.log:
+            t.sample = frame
+            t.record()
+        return frame
 
     def observe(self):
         t = self._trip
@@ -290,8 +290,7 @@ class Tools:
             "rgb": rgb,
             "depth_m": depth,
             "terrain_deg": t.renderer.slopes(depth),
-            "surface": self.surface if not self.done else {},
-            "board": self.board if not self.done else (),
+            "load_kg": self.load_kg,
             "station": self.station,
             "height_m": self.height,
             "damage_pct": list(t.game.damage),
@@ -299,6 +298,19 @@ class Tools:
             "score": t.game.score,
             "done": self.done,
         }
+
+    def load(self, single=False):
+        from env.dispatch import dispatch
+
+        t = self._trip
+        if self.done or t.d.eq_active[4] or self.station:
+            return False
+        ok = dispatch(t, single)
+        t.vel = t.d.qvel[t.indices].copy()
+        # Approach the swing rail until it no longer obscures the ridge.
+        if ok:
+            self._follow([(0, 0), (1, 0)], 0.68, "enter")
+        return ok and not self.done
 
     def wait(self, seconds):
         for _ in range(round(50 * seconds)):
@@ -312,7 +324,7 @@ class Tools:
         xs, ys = zip(*path)
         while not self.done and d.qpos[0] < finish:
             x, y = d.qpos[:2]
-            crest = t.plan["paths"][self.station][0]
+            crest = self._crest
             cap = self.speed if abs(x - crest) < 2.0 else self.cruise
             vx = min(cap, max(0.22, (STOPS[self.station] - x) * 0.9))
             vy = np.clip(1.7 * (np.interp(x + 0.56, xs, ys) - y), -0.62, 0.62)
@@ -322,21 +334,24 @@ class Tools:
                 action, (vx * c + vy * s, vy * c - vx * s, np.clip(-2 * yaw, -0.5, 0.5))
             )
 
-    def cross(self, lane, speed=0.91, cruise=0.91, balance=True):
+    def cross(self, lane, scan, speed=0.91, cruise=0.91, balance=True):
         if self._crossed or lane not in range(3):
             raise ValueError("choose one lane for the next ridge")
         t = self._trip
-        x = t.plan["paths"][self.station][0]
+        if not self.station and not t.d.eq_active[4]:
+            raise ValueError("load before departure")
+        x = self._crest = 10 * self.station + scan["crest"]
         if not (0.4 <= speed <= 1.25 and 0.4 <= cruise <= 1.25):
             raise ValueError("speed outside walking envelope")
         self.speed, self.cruise = speed, cruise
         t.walker.balance = balance
-        y = LANES[lane]
+        y = LANES[lane] + scan["center"]
         start = STOPS[self.station] - 10
         t.game.tell(
             "route",
             station=self.station,
             lane=lane,
+            rgbd=scan,
             speed=speed,
             cruise=cruise,
             balance=balance,
@@ -472,7 +487,7 @@ def play(policy, seed, off=(), dt=0.002, record=True):
             ),
             "start": trip.start,
             "events": g.events,
-            "notes": "ridge v3",
+            "notes": "ridge v4",
             "metrics": {
                 "distance_m": round(trip.distance, 3),
                 "tilt_deg": round(trip.tilt, 3),

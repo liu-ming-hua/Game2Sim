@@ -10,6 +10,7 @@ from env.sim import play
 from policies import plans
 
 EXTRA = (
+    "one_hand",
     "fastest",
     "no_slowdown",
     "no_balance",
@@ -22,9 +23,16 @@ FILMED = ("early_release", "highest")
 
 def highest(robot):
     """Ignore steep terrain and select the highest opening as in V1."""
+    from policies.vision import estimate
+
+    if not robot.load():
+        return
     while not robot.done:
-        gaps = [h for h, _ in robot.board]
-        robot.cross(gaps.index(max(gaps)))
+        s = estimate(robot.scan(), robot.station)
+        if s is None:
+            return
+        gaps = [h for h, _ in s["board"]]
+        robot.cross(gaps.index(max(gaps)), s)
         if robot.done:
             return
         robot.dock()

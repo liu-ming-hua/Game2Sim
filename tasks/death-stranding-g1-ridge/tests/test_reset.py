@@ -40,8 +40,22 @@ class Physics(unittest.TestCase):
         t = Trip(48, (), 0.002, None)
         p = Tools(t)
         from policies.plans import choose
+        from policies.vision import estimate
 
-        p.cross(choose(p.board, p.height, False))
+        self.assertFalse(t.d.eq_active[4])
+        self.assertTrue(p.load())
+        lift = t.game.events[0]
+        self.assertEqual(lift["event"], "two_hand_lift")
+        self.assertGreaterEqual(lift["support_s"], 0.20)
+        self.assertGreater(min(lift["normal_n"]), 0.5)
+        self.assertLess(lift["error_m"], 0.009)
+        frame = p.scan()
+        scan = estimate(frame, 0)
+        frame["rgb"][:] = 0
+        self.assertIsNone(estimate(frame, 0))
+        self.assertAlmostEqual(scan["center"], t.plan["bends"][0], delta=0.04)
+        self.assertAlmostEqual(scan["crest"], t.plan["paths"][0][0], delta=0.06)
+        p.cross(choose(scan["board"], p.height, False), scan)
         self.assertTrue(t.gate)
         self.assertFalse(any(t.game.strikes) or p.done)
         self.assertGreater(t.d.qpos[0], 5.0)
@@ -60,3 +74,11 @@ class Physics(unittest.TestCase):
         self.assertLess(t.game.handling[4], 1.0)
         self.assertGreater(t.sway, 0.0)
         self.assertGreater(t.work, 0.0)
+
+    def test_one_hand(self):
+        from env.sim import Tools, Trip
+
+        t = Trip(60, (), 0.002, None)
+        self.assertFalse(Tools(t).load(single=True))
+        self.assertFalse(t.d.eq_active[4])
+        self.assertEqual(t.game.events[-1]["event"], "missed_load")
