@@ -47,20 +47,23 @@ def camera(view, row, portals, side=False):
     proximity = max(math.exp(-(((x - pos - 0.43) / 1.05) ** 2)) for pos, _ in portals)
     c.azimuth = 29 + 55 * proximity - 8 * station
     if side:
-        c.azimuth = 79
-        c.elevation = -16
-        c.distance = 4.1
+        c.azimuth = -68
+        c.elevation = -26
+        c.distance = 4.4
     # Cut away the nearest cosmetic post for the external camera only.
     m = view.model
     post = (
         (m.geom_bodyid == 0)
         & (m.geom_contype == 0)
         & (
-            (abs(m.geom_pos[:, 1] + 1.945) < 0.01)
+            (abs((abs(m.geom_pos[:, 1]) if side else -m.geom_pos[:, 1]) - 1.945) < 0.01)
             | (abs(m.geom_pos[:, 1] + 2.56) < 0.01)
         )
         & (abs(m.geom_pos[:, 0] - x) < 2.4)
     )
+    if side:
+        # Cut away the cosmetic bank when the walker tumbles off the span.
+        post |= (m.geom_bodyid == 0) & (m.geom_contype == 0) & (m.geom_size[:, 1] > 30)
     m.geom_rgba[post, 3] = 0
     view.renderer.update_scene(view.data, camera=c)
     m.geom_rgba[post, 3] = 1
