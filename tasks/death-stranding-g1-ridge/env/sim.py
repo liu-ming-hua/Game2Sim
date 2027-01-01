@@ -3,6 +3,7 @@
 import gzip
 import json
 import math
+from contextlib import nullcontext
 from pathlib import Path
 
 import mujoco as mj
@@ -21,6 +22,7 @@ class Trip:
         self.walker = Walker(scene(seed), dt)
         self.m, self.d = self.walker.m, self.walker.d
         self.game = Game(off)
+        self.seed = seed
         self.plan = layout(seed)
         self.start = {"map": self.plan, "qpos": self.d.qpos.round(3).tolist()}
         self.detector = Detector()
@@ -135,15 +137,19 @@ class Tools:
 
     @property
     def map(self):
-        return tuple(tuple(h) for _, h in self._trip.plan["portals"])
+        return tuple(
+            tuple(round(z, 2) for z in h) for _, h in self._trip.plan["portals"]
+        )
 
     def observe(self):
         t = self._trip
         if t.renderer is None:
-            t.renderer = mj.Renderer(t.m, height=360, width=640)
-        t.renderer.update_scene(t.d, camera="eyes")
+            from env.look import View
+
+            t.renderer = View(t.seed)
+        t.renderer.update(t.d.qpos, t.game.damaged)
         return {
-            "rgb": t.renderer.render(),
+            "rgb": t.renderer.eyes(),
             "clearances": self.map,
             "next": self._i,
             "stack_m": 1.55,
@@ -207,12 +213,12 @@ class Tools:
 def play(policy, seed, off=(), dt=0.002, record=True):
     LOGS.mkdir(exist_ok=True)
     name = "-".join([policy.__name__, *sorted(off), str(seed)])
-    stream = (
+    recording = (
         gzip.open(LOGS / (name + ".jsonl.gz"), "wt", compresslevel=1)
         if record
-        else None
+        else nullcontext()
     )
-    try:
+    with recording as stream:
         trip = Trip(seed, off, dt, stream)
         g = trip.game
         try:
@@ -237,6 +243,3 @@ def play(policy, seed, off=(), dt=0.002, record=True):
             "events": g.events,
             "notes": "ridge v1",
         }
-    finally:
-        if stream:
-            stream.close()
