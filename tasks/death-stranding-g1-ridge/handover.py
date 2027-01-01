@@ -35,33 +35,7 @@ class Run:
         return self.rows[bisect_right(self.times, min(t, self.stop)) - 1]
 
 
-def render(intake):
-    pair = Run("win", intake), Run("one_hand" if intake else "early_release", intake)
-    title = "BIMANUAL PICKUP" if intake else "FIRST HANDOVER"
-    rate = "0.5x" if intake else "1x"
-    labels = (
-        ("A    BOTH PALMS", "B    LEFT PALM ONLY")
-        if intake
-        else ("A    LOWER TO CONTACT", "B    RELEASE AT HEIGHT")
-    )
-    filename = "pickup-0.mp4" if intake else "handover-0.mp4"
-    view = View(0, 512, 612)
-    c = mj.MjvCamera()
-    c.lookat[:] = (9.8, -0.42, 0.963)
-    c.distance = 2.46
-    c.azimuth = 19
-    c.elevation = -12
-    if intake:
-        # Contact IDs refer to the undecorated model used to write the log.
-        from xml.etree.ElementTree import tostring
-
-        from env.scene import scene
-
-        m = mj.MjModel.from_xml_string(tostring(scene(0), encoding="unicode"))
-        c.lookat[:] = (0.264, 0, 0.88)
-        c.distance = 1.02
-        c.elevation = -6
-        c.azimuth = 180
+def encoder(filename):
     cmd = [
         "ffmpeg",
         "-y",
@@ -89,15 +63,45 @@ def render(intake):
         "+faststart",
         str(LOGS / filename),
     ]
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE)
+
+
+def render(intake):
+    pair = Run("win", intake), Run("one_hand" if intake else "early_release", intake)
+    title = "BIMANUAL PICKUP" if intake else "FIRST HANDOVER"
+    rate = "0.5x" if intake else "1x"
+    labels = (
+        ("A    BOTH PALMS", "B    LEFT PALM ONLY")
+        if intake
+        else ("A    LOWER TO CONTACT", "B    RELEASE AT HEIGHT")
+    )
+    filename = "pickup-0.mp4" if intake else "handover-0.mp4"
+    view = View(0, 512, 612)
+    c = mj.MjvCamera()
+    c.lookat[:] = (9.8, -0.42, 0.963)
+    c.distance = 2.46
+    c.azimuth = 19
+    c.elevation = -12
+    if intake:
+        # Contact IDs refer to the undecorated model used to write the log.
+        from xml.etree.ElementTree import tostring
+
+        from env.scene import scene
+
+        m = mj.MjModel.from_xml_string(tostring(scene(0), encoding="unicode"))
+        c.lookat[:] = (0.264, 0, 0.88)
+        c.distance = 1.02
+        c.elevation = -6
+        c.azimuth = 180
     try:
-        with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        with encoder(filename) as proc:
             for frame in range(225 if intake else 168):
                 t = min(4.9, frame / 40) if intake else 22 + frame / 20
                 image = Image.new("RGB", (1280, 720), INK)
                 draw = ImageDraw.Draw(image)
                 draw.text(
                     (28, 17),
-                    f"RIDGE   V4     /     {title}",
+                    f"RIDGE   V5     /     {title}",
                     font=font(24),
                     fill=BONE,
                 )

@@ -10,6 +10,7 @@ from env.sim import play
 from policies import plans
 
 EXTRA = (
+    "ignore_fourth",
     "one_hand",
     "fastest",
     "no_slowdown",
@@ -18,7 +19,7 @@ EXTRA = (
     "early_release",
     "highest",
 )
-FILMED = ("early_release", "highest", "one_hand")
+FILMED = ("early_release", "highest", "one_hand", "ignore_fourth")
 
 
 def highest(robot):
@@ -60,6 +61,13 @@ def run(job):
         trace = Path(f"results/traces/{policy}-{seed}-0.jsonl")
         if events != [json.loads(s) for s in trace.read_text().splitlines()]:
             raise ValueError(f"baseline trace differs for {policy} seed {seed}")
+    routes = [e for e in events if e["event"] == "route"]
+    fourth = next((e for e in routes if e["station"] == 3), None)
+    contacts = [
+        e["obstacle"]
+        for e in events
+        if e["event"] == "head_contact" and e["station"] == 3
+    ]
     return {
         "experiment": kind,
         "plan": policy,
@@ -70,6 +78,9 @@ def run(job):
         "completed": int(result["completed"]),
         "accepted": result["source_score"],
         "seconds": round(result["seconds"], 4),
+        "lanes": "-".join(str(e["lane"]) for e in routes),
+        "leg4_gap_m": fourth["rgbd"]["board"][fourth["lane"]][0] if fourth else "",
+        "leg4_head_contact": ",".join(contacts),
         **result["metrics"],
         "delivered": sum(e["event"] == "delivered" for e in events),
         "max_landing_m_s": max(
@@ -86,7 +97,13 @@ def main():
         rows = list(csv.DictReader(f))
     jobs = [("baseline", p, s, [], 0.002) for p in ["win", "lose"] for s in range(16)]
     jobs += [("ablation", p, s, [], 0.002) for p in EXTRA for s in range(16)]
-    jobs += [("held_out", "win", s, [], 0.002) for s in range(4000, 4016)]
+    # Keep the V4 comparison and reserve a separate group first run under V5.
+    for group, start in (("held_out", 4000), ("fresh", 5000)):
+        jobs += [
+            (group, policy, seed, [], 0.002)
+            for seed in range(start, start + 16)
+            for policy in ("win", "lose", "shortcut")
+        ]
     jobs += [("terminal_off", "shortcut", s, ["terminal"], 0.002) for s in range(16)]
     jobs += [
         (

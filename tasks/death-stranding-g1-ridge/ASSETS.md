@@ -10,9 +10,9 @@ Run `python env/fetch.py` in this directory to verify SHA-256 digests and extrac
 
 | File or folder | What it is | Creator | Source | License | Changes |
 |---|---|---|---|---|---|
-| recordings/v4/ | Rendered films and state logs, stored separately | Task contributor | [Evidence archive](https://github.com/liu-ming-hua/Game2Sim/tree/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d) | Apache-2.0 | Rendered locally from simulations |
+| recordings/v5/ | Rendered films and state logs, stored separately | Task contributor | [Evidence archive](https://github.com/liu-ming-hua/Game2Sim/tree/e46b1cb2f99336876a83261dd7531c993d523a4c) | Apache-2.0 | Rendered locally from simulations |
 
-The wheel includes its license in `mjlab-1.6.2.dist-info/licenses/LICENSE`. No model files are republished here. The render command uses system DejaVu Sans fonts. The archive contains SHA256SUMS. The committed revision can be downloaded without an account from [GitHub](https://github.com/liu-ming-hua/Game2Sim/archive/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d.zip).
+The wheel includes its license in `mjlab-1.6.2.dist-info/licenses/LICENSE`. No model files are republished here. The render command uses system DejaVu Sans fonts. The archive contains SHA256SUMS. The committed revision can be downloaded without an account from [GitHub](https://github.com/liu-ming-hua/Game2Sim/archive/e46b1cb2f99336876a83261dd7531c993d523a4c.zip).
 
 ## Optional V5 bridge preview
 

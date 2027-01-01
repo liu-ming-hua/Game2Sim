@@ -58,9 +58,17 @@ MUJOCO_GL=egl python "$S/check_task.py" "$T" --strict
 | Shortcut | `shortcut` | 0/16 | 0 | 109.21 | 4 | 79.41 |
 <!-- /results -->
 
-- Videos include [two palms versus one](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/pickup-0.mp4), [successful delivery](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/win-0.mp4), [ignored clearance](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/lose-0.mp4), [single-hand failure](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/one_hand-0.mp4), [first handover comparison](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/handover-0.mp4), [premature release](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/early_release-0.mp4) and [fall on the steep route](https://github.com/liu-ming-hua/Game2Sim/blob/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/highest-0.mp4). All show seed 0. Each delivery comparison freezes at receipt.
-- [Recordings](https://github.com/liu-ming-hua/Game2Sim/tree/046a3cad47dc82b3ad5abc1ae4138ee61d643d1d/recordings) cover every winning seed and all four filmed failures. Gzip JSON lines include poses, velocities, actions, controls, camera transforms, raw route samples, contacts, ties, rack angles, damage, events and scores at 20 Hz plus event samples. Replay replaces local files under `recordings/v5/`.
-- The [comparison](results/comparison.md) summarizes [240 additional trials](results/validation.csv). The winning plan passed all 16 extra layouts (4000–4015). Disabling terminal authorization allowed all 16 shortcuts. At 1 ms all 64 endings matched. On seed 1 both direct-route trials went from three to four accepted cases.
+### Fourth pass
+
+In the [synchronized video](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/clearance-0.mp4), both plans see the same RGB-D sample. The winning plan takes the high side opening. The other plan ignores clearance only on leg four. At 80.802 s its head touches the center vane. Two cases remain below the head, and both plans finish with five accepted cases. The side view hides adjacent vanes and foreground posts. Compare the [winning trace](results/traces/win-0-0.jsonl) with the [fourth-only trace](results/ignore_fourth-0.jsonl).
+
+Across all 48 paired layouts, the standard losing plan changes lanes on legs 1, 2 and 4 relative to the winner. The first two crossings damage the taller load. The fourth tests head clearance. Head contact by itself carries no direct penalty.
+
+### Evidence and additional trials
+
+- Videos include [two palms versus one](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/pickup-0.mp4), [successful delivery](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/win-0.mp4), [ignored clearance](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/lose-0.mp4), [single-hand failure](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/one_hand-0.mp4), [first handover comparison](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/handover-0.mp4), [premature release](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/early_release-0.mp4) and [fall on the steep route](https://github.com/liu-ming-hua/Game2Sim/blob/e46b1cb2f99336876a83261dd7531c993d523a4c/highest-0.mp4). All show seed 0. Each delivery comparison freezes at receipt.
+- [Recordings](https://github.com/liu-ming-hua/Game2Sim/tree/e46b1cb2f99336876a83261dd7531c993d523a4c/recordings) cover every winning seed, the fourth-only comparison and all four filmed failures. Gzip JSON lines include poses, velocities, actions, controls, camera transforms, raw route samples, contacts, ties, rack angles, damage, events and scores at 20 Hz plus event samples. Replay replaces local files under `recordings/v5/`.
+- The [comparison](results/comparison.md) summarizes [336 additional trials](results/validation.csv). Seeds 0–15 served development and formal acceptance. No seeds were used for training. Seeds 4000–4015 repeat the V4 comparison set. Seeds 5000–5015 were withheld until V5 testing. On each additional set, all 16 wins finished, all 16 losses failed on condition and all 16 shortcuts lacked confirmation. Disabling terminal authorization allowed all 16 shortcuts. At 1 ms all 64 endings matched. On seed 1 both direct-route trials went from three to four accepted cases.
 - In the [layout scan](results/layouts.csv) all 160 generated courses passed the geometry checks. [Load trials](results/probes.csv) and [landing trials](results/landings.csv) informed the controller and damage model.
 
 Repeat the analysis and render the videos after replay using FFmpeg, DejaVu fonts and EGL. The head view inset briefly shows the recorded, unlit color sample and estimated gaps and slopes after each scan. Gold marks the chosen route. Station housings, water, banks outside the road, surface trim, status lights and rail covers are decorative. The chase camera cuts away nearby posts, and the fall view cuts away the decorative bank. Each full video holds the final frame for two seconds.
@@ -77,6 +85,7 @@ do
     python film.py "$plan"
 done
 python handover.py
+python clearance.py
 ```
 
 ## Work record

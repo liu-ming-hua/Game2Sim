@@ -16,6 +16,73 @@ def trace(name, seed):
     ]
 
 
+def clearance_report(rows):
+    """Compare actual scan decisions and contact events across paired layouts."""
+    lines = [
+        "## Fourth pass and additional layouts",
+        "",
+        "Lane numbers run from left (0) to right (2). Each row in [validation.csv](validation.csv) includes the five lane decisions where available, the selected fourth gap from the RGB-D scan and the name of any vane that touched the head on that leg. Seeds 4000–4015 repeat the V4 comparison set. Seeds 5000–5015 were first played after freezing the V5 controller and generator.",
+        "",
+        "| Seeds | Plan | Completed | Ending | Leg 4 head contacts (trials) |",
+        "|---|---|---|---|---|",
+    ]
+    for group, start in (("baseline", 0), ("held_out", 4000), ("fresh", 5000)):
+        plans = ["win", "lose", "ignore_fourth" if group == "baseline" else "shortcut"]
+        selected = {}
+        for plan in plans:
+            kind = "ablation" if plan == "ignore_fourth" else group
+            runs = [r for r in rows if r["experiment"] == kind and r["plan"] == plan]
+            if sorted(int(r["seed"]) for r in runs) != list(range(start, start + 16)):
+                raise ValueError(f"incomplete {group} group for {plan}")
+            selected[plan] = {r["seed"]: r for r in runs}
+            endings = Counter(r["end"] for r in runs)
+            expected_end = {"lose": "condition_failed", "shortcut": "unconfirmed"}.get(
+                plan, "order_complete"
+            )
+            if set(endings) != {expected_end} or any(
+                int(r["completed"]) != (expected_end == "order_complete") for r in runs
+            ):
+                raise ValueError(f"unexpected ending for {plan} in {group}: {endings}")
+            detail = ", ".join(f"{n} × `{end}`" for end, n in sorted(endings.items()))
+            contacts = sum(bool(r["leg4_head_contact"]) for r in runs)
+            done = sum(int(r["completed"]) for r in runs)
+            lines.append(
+                f"| {start}–{start + 15} | `{plan}` | {done}/16 | {detail} | {contacts}/16 |"
+            )
+        for seed, win in selected["win"].items():
+            reference = win["lanes"].split("-")
+            for plan in plans:
+                r = selected[plan][seed]
+                lanes = r["lanes"].split("-")
+                expected = {
+                    "win": [],
+                    "lose": [1, 2, 4],
+                    "ignore_fourth": [4],
+                    "shortcut": [],
+                }[plan]
+                if (
+                    len(lanes) != 5
+                    or [
+                        i + 1
+                        for i, (a, b) in enumerate(zip(reference, lanes))
+                        if a != b
+                    ]
+                    != expected
+                ):
+                    raise ValueError(f"unexpected route for {plan} on seed {seed}")
+                low = plan in ("lose", "ignore_fourth")
+                if (float(r["leg4_gap_m"]) < 1.41) != low or r["leg4_head_contact"] != (
+                    f"flap3_{lanes[3]}" if low else ""
+                ):
+                    raise ValueError(
+                        f"check the fourth clearance on seed {seed} for {plan}"
+                    )
+    return lines + [
+        "",
+        "Across all three groups, win and lose took different lanes on legs 1, 2 and 4. The fourth-only ablation changed just the fourth lane. At that point two cases remain below head height. The vane touched the head in every fourth-only run, yet all five cases still qualified. This isolates the effect on route choice and physical clearance. Head contact carries no direct penalty. The earlier cargo strikes account for the losing verdict.",
+    ]
+
+
 def main():
     with (ROOT / "validation.csv").open() as f:
         rows = list(csv.DictReader(f))
@@ -28,6 +95,7 @@ def main():
     }
     changes = []
     lifts = []
+    peak_damage = {"win": [], "lose": []}
     center_errors = []
     gap_errors = []
     from env.scene import layout
@@ -36,6 +104,10 @@ def main():
         name, seed = r["condition"], r["seed"]
         check = halves[r["plan"], seed, "condition" if name == "lose_rule_off" else ""]
         events = trace(name, seed)
+        if [e["link"] for e in events if e["event"] == "push_gate"] != [
+            "torso_collision"
+        ]:
+            raise ValueError(f"unexpected entry rail contact on {name} seed {seed}")
         if check["end"] != events[-1]["event"] or check["completed"] != r["completed"]:
             raise ValueError(f"ending changed for {name} on seed {seed}")
         if int(check["accepted"]) != int(float(r["source_score"])):
@@ -44,7 +116,15 @@ def main():
             )
         if name == "lose" and events[:-1] != trace("lose_rule_off", seed)[:-1]:
             raise ValueError(f"mismatched counterfactual on seed {seed}")
+        if name in peak_damage:
+            peak_damage[name].append(
+                max(e["damage_pct"] for e in events if e["event"] == "delivered")
+            )
         if name == "win":
+            if [e["station"] for e in events if e["event"] == "press"] != list(
+                range(5)
+            ):
+                raise ValueError(f"missing terminal press on seed {seed}")
             terrain = layout(int(seed))
             lift, stow = events[:2]
             if (
@@ -122,7 +202,13 @@ def main():
         "",
         *outcomes,
         "",
+        *clearance_report(rows),
+        "",
+        f"On seeds 0–15 the highest delivered damage in any win was {max(peak_damage['win']):.4f}%. In each losing run at least one case had {min(peak_damage['lose']):.4f}% damage or more. The benchmark threshold is 10%.",
+        "",
         "## Dispatch and perception",
+        "",
+        f"The torso made the first rail contact in all {len(official)} official trials. Each winning trace contains a two-palm lift, five crossings and five terminal presses.",
         "",
         f"Across {len(lifts)} winning pickups, the case rose {min(x['rise_m'] for x in lifts) * 100:.2f}–{max(x['rise_m'] for x in lifts) * 100:.2f} cm before latching. Both palms sustained more than 0.5 N each for at least {min(x['support_s'] for x in lifts):.3f} s above the lift threshold. Maximum latch error was {max(x['error_m'] for x in lifts) * 1000:.2f} mm.",
         "",
