@@ -1,61 +1,49 @@
-"""All baselines use the same gait, hand, route tracker and powered rack."""
+"""Same wrist-map planner and delivery decision on all three bodies."""
 
 
-def choose(board, height, straight, surface=None):
+def choose(board, ignore=False, surface=None):
     costs = []
-    for lane, (gap, grade) in enumerate(board):
-        if not straight and gap < height + 0.07:
+    for lane, (warning, grade) in enumerate(board):
+        if warning and not ignore:
             continue
         rough = surface["rough_mm"][lane] if surface else 0
-        penalty = (grade / 6) ** 2 + (rough / 20) ** 2
-        costs.append((abs(1 - lane) * 2.32 + penalty, lane))
-    return min(costs)[1]
+        costs.append(
+            (2.32 * abs(lane - 1) + (grade / 6) ** 2 + (rough / 20) ** 2, lane)
+        )
+    return min(costs)[1] if costs else None
 
 
-def deliver(
-    robot,
-    *,
-    ignore=False,
-    ignore_fourth=False,
-    skip=False,
-    mode="adaptive",
-    early=False,
-):
+def deliver(robot, *, ignore=False, skip=False):
+
     if not robot.load():
         return
-    from policies.vision import estimate
-
-    while not robot.done:
-        s = estimate(robot.scan(), robot.station)
+    for i in range(5):
+        s = robot.survey()
         if s is None:
             return
-        skip_clearance = ignore or (ignore_fourth and robot.station == 3)
-        lane = choose(s["board"], robot.height, skip_clearance, s)
-        cruise = 0.91
+        lane = choose(s["board"], ignore and i == 1, s)
+        if lane is None:
+            return
         risk = (
             abs(s["bank_deg"]) / 3
             + s["rough_mm"][lane] / 20
-            + int(robot.station == 2)
+            + int(i == 3)
             + robot.load_kg / 2
         )
-        speed = round(max(0.77, 0.87 - 0.05 * risk), 2)
-        if mode == "v2":
-            lane = choose(s["board"], robot.height, False)
-            speed = cruise
-        if mode == "fastest":
-            speed = cruise = 1.17
-        if mode == "no_slowdown":
-            speed = cruise
-        robot.cross(lane, s, speed, cruise, mode not in ("no_balance", "v2"))
+        speed = 0.46 if i == 2 else 0.55 if i == 3 else max(0.77, 0.87 - 0.05 * risk)
+        robot.cross(lane, s, speed, escape=True)
         if robot.done:
             return
         robot.dock()
-        if skip and robot.station == 4:
-            robot.collect()
+        if robot.done:
             return
+    if not skip:
         robot.confirm()
-        if not robot.collect(early):
+    for _ in range(6):
+        if robot.done or not robot.collect():
             return
+
+    robot.connect()
 
 
 def win(robot):
@@ -66,38 +54,9 @@ def lose(robot):
     deliver(robot, ignore=True)
 
 
-def ignore_fourth(robot):
-    """Use the winning policy except for the clearance check on leg four."""
-    deliver(robot, ignore_fourth=True)
-
-
 def shortcut(robot):
     deliver(robot, skip=True)
 
 
-def fastest(robot):
-    deliver(robot, mode="fastest")
-
-
-def no_slowdown(robot):
-    deliver(robot, mode="no_slowdown")
-
-
-def no_balance(robot):
-    deliver(robot, mode="no_balance")
-
-
-def v2_policy(robot):
-    deliver(robot, mode="v2")
-
-
-def early_release(robot):
-    deliver(robot, early=True)
-
-
 def nothing(robot):
     robot.wait(2)
-
-
-def one_hand(robot):
-    robot.load(single=True)

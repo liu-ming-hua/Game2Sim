@@ -1,8 +1,0 @@
-{"event": "two_hand_lift", "t": 3.7, "score": 0, "case": 4, "rise_m": 0.1194, "support_s": 0.284, "normal_n": [1.777, 1.778], "error_m": 0.004}
-{"event": "stowed", "t": 7.9, "score": 0, "case": 4, "height_m": 1.466}
-{"event": "route", "t": 9.32, "score": 0, "station": 0, "lane": 0, "rgbd": {"board": [[1.9, 37.6], [1.36, 4.3], [1.67, 5.9]], "rough_mm": [67, 0, 0], "bank_deg": 0.0, "center": -0.02, "crest": 4.946}, "speed": 0.91, "cruise": 0.91, "balance": true, "load_kg": 1.991}
-{"event": "push_gate", "t": 9.844, "score": 0, "link": "torso_collision"}
-{"event": "lost_balance", "t": 13.616, "score": 0}
-{"event": "impact", "t": 13.742, "score": 0, "damage_pct": 1.247, "case": 3, "obstacle": "hill0_0_-1", "impulse_ns": 0.0}
-{"event": "impact", "t": 13.754, "score": 0, "damage_pct": 100.0, "case": 4, "obstacle": "hill0_0_-1", "impulse_ns": 2.345377}
-{"event": "fall", "t": 14.416, "score": 0}

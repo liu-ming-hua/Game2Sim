@@ -1,12 +1,15 @@
-"""A depot accepts a distinct parcel only after release and settling."""
+"""Order 5 counts intact cases settled at the distribution center."""
 
-COUNT = 5
+COUNT = 6
 LIMIT = 165
-TOLERANCE = 10.0
+TOLERANCE = 100.0
 RULES = {
-    "condition": "Each delivered parcel must have at most 10% damage.",
+    "interception": "A scan within 43 cm triggers a 1.5 s cargo lock. Escape sideways or lose the shipment. BT contact ends the run at once.",
     "terminal": "A physical hand press is needed to open the active tie.",
 }
+
+
+DESTINATION = "Distribution Center West of Capital Knot City"
 
 
 class Game:
@@ -16,12 +19,13 @@ class Game:
             raise ValueError("unknown rule")
         self.over = self.completed = self.timed_out = False
         self.seconds = 0.0
-        self.score = 0
+        self.score = self.likes = 0
         self.events = []
         self.damage = [0.0] * COUNT
         self.vibration = [0.0] * COUNT
         self.handling = [0.0] * COUNT
         self.strikes = [0.0] * COUNT
+        self.shell = 100.0
         self.station = 0
         self.arrived = self.released = False
 
@@ -31,7 +35,13 @@ class Game:
 
     def tell(self, event, **facts):
         self.events.append(
-            dict(event=event, t=round(self.seconds, 4), score=self.score, **facts)
+            dict(
+                event=event,
+                t=round(self.seconds, 4),
+                score=self.score,
+                likes=self.likes,
+                **facts,
+            )
         )
 
     def tick(self, dt):
@@ -40,15 +50,28 @@ class Game:
             if self.seconds >= LIMIT - 1e-8:
                 self.happen("watchdog")
 
+    def rain(self, dt):
+        if not self.over:
+            self.shell = max(0.0, self.shell - 2.4 * dt)
+
     def shake(self, case, dose):
         if self.over or not 0 <= case <= self.parcel:
             return
-        loss = 0.032 * dose
+        loss = 0.032 * dose * (2 - self.shell / 100)
         self.vibration[case] += min(loss, 100 - self.damage[case])
         self.damage[case] = min(100.0, self.damage[case] + loss)
 
     def happen(self, event, **facts):
         if self.over:
+            return
+        if event == "exposure":
+            self.tell("detected", **facts)
+            return
+        if event == "capture":
+            self.tell("contact_range", **facts)
+            if "interception" not in self.off:
+                self.over = True
+                self.tell("intercepted", **facts)
             return
         if event in (
             "fall",
@@ -58,6 +81,9 @@ class Game:
             "abandoned",
             "missed_pad",
             "missed_load",
+            "gate_bypass",
+            "river_bypass",
+            "offline",
         ):
             self.over = True
             self.timed_out = event == "watchdog"
@@ -84,7 +110,12 @@ class Game:
             self.damage[i] = min(100.0, self.damage[i] + loss)
             self.tell(event, damage_pct=round(self.damage[i], 4), **facts)
         elif event in ("dock", "press"):
-            if self.released or facts["station"] != self.station or not facts["in_bay"]:
+            if (
+                self.station == COUNT
+                or self.released
+                or facts["station"] != self.station
+                or not facts["in_bay"]
+            ):
                 return
             if event == "press" and not self.arrived:
                 return
@@ -101,9 +132,12 @@ class Game:
             ):
                 return
             damage = self.damage[self.parcel]
-            self.score += int(damage <= TOLERANCE)
+            self.score += int(damage < TOLERANCE)
+            self.likes += max(0, 100 - round(damage))
             self.tell(
                 "delivered",
+                destination=DESTINATION,
+                earned=max(0, 100 - round(damage)),
                 damage_pct=round(damage, 4),
                 vibration_pct=round(self.vibration[self.parcel], 4),
                 handling_pct=round(self.handling[self.parcel], 4),
@@ -111,13 +145,27 @@ class Game:
                 **facts,
             )
             self.station += 1
-            self.arrived = self.released = False
             if self.station == COUNT:
-                self.completed = self.score == COUNT or "condition" in self.off
+                self.released = False
+                if self.score == COUNT:
+                    self.tell("awaiting_network")
+                    return
+                self.completed = False
                 self.over = True
                 self.tell(
-                    "order_complete" if self.completed else "condition_failed",
+                    "condition_failed",
                     damage_pct=[round(v, 4) for v in self.damage],
+                )
+        elif event == "connect":
+            if (
+                self.station == self.score == COUNT
+                and not self.released
+                and facts.get("in_bay")
+            ):
+                self.completed = self.over = True
+                self.tell("network_online", **facts)
+                self.tell(
+                    "order_complete", damage_pct=[round(v, 4) for v in self.damage]
                 )
         else:
             raise ValueError(event)

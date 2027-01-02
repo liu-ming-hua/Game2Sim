@@ -28,7 +28,14 @@ def valley(batch, mid):
             + np.sin(4 * x + y * 2.4) * 0.063
         )
         height = (0.15 * reach + noise) * np.minimum(reach, 1)
-        return height * np.clip(cut * 0.7, 0, 1) - np.clip(-cut * 3, 0, 1) - 0.035
+        # A tributary runs parallel to the approach and joins the broad crossing.
+        ravine = np.minimum.reduce(
+            [(-y - 2.05) * 1.1, y + 7.6, (x - 3) * 0.55, (mid + 1 - x) * 0.5]
+        )
+        return np.minimum(
+            height * np.clip(cut * 0.7, 0, 1) - np.clip(-cut * 3, 0, 1) - 0.035,
+            0.1 - np.clip(ravine, 0, 1.5),
+        )
 
     x, y = np.meshgrid(np.linspace(-12, 64, 440), np.linspace(-24, 24, 209))
     z = bank(x, y)
@@ -36,11 +43,15 @@ def valley(batch, mid):
     batch.add(vertices, faces, (1.12, 1.04, 1.12), 3)
     x, y = np.meshgrid(np.linspace(-4.4, 4.4, 96), np.linspace(-23, 23, 324))
     wave = (
-        0.018 * np.sin(x * 11 + y * 5)
-        + 0.014 * np.cos(y * 9 - x * 4)
-        + rand(-0.019, 0.019, x.shape)
+        0.011 * np.sin(x * 7 + y * 4 + np.cos(x * 2.2 + y))
+        + 0.006 * np.cos(y * 8 - x * 4 + np.sin(y * 3.2))
+        + rand(-0.004, 0.004, x.shape)
     )
     batch.add(*grid(x + mid, y, wave - 0.59), (1, 1, 1), 6)
+
+    x, y = np.meshgrid(np.linspace(2, mid, 234), np.linspace(-8, -2, 67))
+    wave = 0.023 * np.sin(9 * x + y) + 0.009 * np.cos(16 * y + 3 * x)
+    batch.add(*grid(x, y, wave - 0.59), (1, 1, 1), 6)
 
     # Weathered rock shelves and smaller talus at the waterline.
     for count, low, high in [(720, 0.22, 1.48), (1150, 0.045, 0.33)]:
@@ -57,7 +68,8 @@ def valley(batch, mid):
         shape *= rand([0.95, 0.65, 0.43], [1.58, 0.91, 0.97], (count, 1, 3))
         xyz = pts[:, None, :] + shape * r[:, None, None]
         colors = rand(0.69, 1.15, (count, 1, 1)) * [0.84, 0.93, 1.03]
-        batch.instances(xyz, faces, colors, 2)
+        distant = np.min(abs(xyz[:, :, 1]), axis=1) > 3.25
+        batch.instances(xyz[distant], faces, colors[distant], 2)
 
     # Tussocks grow in clumps with a deep olive root and straw-colored tips.
     n = 3200
@@ -89,17 +101,17 @@ def valley(batch, mid):
     batch.instances(blade, [[0, 1, 2], [2, 3, 0], [3, 2, 4]], color * levels, 7)
 
     # Fir silhouettes use tapered branches and smaller shoots, with open sky between them.
-    x = rand(-9, 62, 215)
-    y = rng.choice([-1, 1], 215) * rand(4.15, 18, 215)
-    keep = abs(x - mid) > 3.7
+    x = rand(-9, 62, 118)
+    y = rng.choice([-1, 1], 118) * rand(4.15, 18, 118)
+    keep = (abs(x - mid) > 3.7) & (bank(x, y) > -0.24)
     trunks = np.stack([x, y, bank(x, y) - 0.36], -1)[keep]
     heights = rand(2.6, 7.6, len(trunks))[:, None, None]
     a, b = np.meshgrid(np.linspace(0, 2 * np.pi, 8), [0, 1])
     trunk, faces = grid(0.013 * np.cos(a) * (1 - b), 0.013 * np.sin(a) * (1 - b), b)
     batch.instances(trunks[:, None, :] + trunk * heights, faces, [0.19, 0.14, 0.09], 8)
-    count = len(trunks) * 90
-    origin = np.repeat(trunks, 90, axis=0)
-    h = heights.ravel().repeat(90)
+    count = len(trunks) * 55
+    origin = np.repeat(trunks, 55, axis=0)
+    h = heights.ravel().repeat(55)
     t = rand(0.12, 0.998, count)
     a = rand(0, 6.28, count)
     length = h * (1.06 - t) ** 0.74 * rand(0.13, 0.26, count)
@@ -131,3 +143,28 @@ def valley(batch, mid):
         [np.cos(a), np.sin(a), rand(-0.87, 0.76, u.shape)], -1
     )
     shoot(base.reshape(-1, 3), tip.reshape(-1, 3), extent.ravel() * 0.24)
+
+    # Continue the far river and forest floor to the horizon.
+    x, y = np.meshgrid(np.linspace(-112, 162, 264), np.linspace(-112, 112, 210))
+    z = -1.28 + np.clip((np.maximum(abs(x - 25) - 37, abs(y) - 23)) / 12, 0, 1) * (
+        5.2 + 2 * np.sin(x * 0.32) + 1.5 * np.sin(y * 0.27)
+    )
+    batch.add(*grid(x, y, z), (0.26, 0.33, 0.28), 3)
+
+    # Broken volcanic skyline, with snow settling only above the tree line.
+    a, r = np.meshgrid(np.linspace(0, 2 * np.pi, 620), np.linspace(0, 1, 54))
+    radius = (60 + 12 * np.sin(a * 5) + 4 * np.sin(a * 13)) + r * 64
+    z = (
+        r
+        * (
+            18
+            + 9 * np.cos(8 * a)
+            + 3 * np.sin(29 * a)
+            + 2 * np.sin(76 * a + 4 * r)
+            + rand(-1, 1, r.shape)
+        )
+        - 2.5
+    )
+    v, f = grid(25 + radius * np.cos(a), radius * np.sin(a), z)
+    snow = np.clip((v[:, 2] - 13) / 3, 0, 1)[:, None]
+    batch.add(v, f, [0.34, 0.41, 0.47] + snow * [0.57, 0.52, 0.48], 0)

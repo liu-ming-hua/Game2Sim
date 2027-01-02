@@ -1,4 +1,4 @@
-"""A five-stop ridge. Layout generation needs only the standard library."""
+"""Five approaches to one metal receiving terminal. Layout generation needs only the standard library."""
 
 from math import atan, cos, sin
 from random import Random
@@ -13,53 +13,37 @@ RUN = 1.55
 
 def layout(seed):
     rng = Random(seed)
-    masses = [round(rng.uniform(0.32, 0.46), 3) for _ in STOPS]
     paths = []
-    portals = []
+    hazards = {}
     for i, stop in enumerate(STOPS):
-        x = round(stop - 5 + rng.uniform(-0.15, 0.15), 3)
+        x = round(stop - 5 + rng.uniform(-0.14, 0.14), 3)
         safe = rng.choice([0, 2])
-        # A steep exposed path, a gentler switchback and a direct trail.
-        rises = [round(rng.uniform(0.36, 0.51), 3)] * 3
-        rises[1] = round(rng.uniform(0.055, 0.085) + i * 0.012, 3)
-        rises[safe] = round(rng.uniform(0.065, 0.095) + i * 0.014, 3)
-        if i >= 2:
-            rises[1] = round(rng.uniform(0.38, 0.53), 3)
-            rises[2 - safe] = round(rng.uniform(0.17, 0.25), 3)
-        if i < 2:
-            heights = [1.91] * 3
-            heights[1] = round(rng.uniform(1.362, 1.375), 3)
-            heights[safe] = round(rng.uniform(1.66, 1.78), 3)
-            portals.append((x, heights))
+        rises = [round(rng.uniform(0.36, 0.48), 3)] * 3
+        rises[1] = round(rng.uniform(0.05, 0.075), 3)
+        rises[safe] = round(rng.uniform(0.085, 0.114), 3)
+        if i in (1, 2):
+            hazards[i] = [1, 2 - safe]
+        elif i == 3 or rng.random() < 0.48:
+            rises[1], rises[safe] = rises[safe], rises[1]
+            if i == 3:
+                rises[1] = round(rng.uniform(0.32, 0.39), 3)
         paths.append((x, rises))
-    # Move the easiest pass into the middle on some of the open ridges.
-    for i, (_, rises) in enumerate(paths[2:], 2):
-        if rng.random() < 0.38 and i != 3:
-            easiest = rises.index(min(rises))
-            rises[1], rises[easiest] = rises[easiest], rises[1]
-    banks = [0, 0] + [
-        round(rng.choice([-1, 1]) * rng.uniform(0.022, 0.052), 4) for _ in range(3)
-    ]
-    fourth = paths[3]
-    # On leg four the direct approach is easiest but too low for the head.
-    # Keep the original moderate side ramp and move the rocks to the other side.
-    rises = fourth[1]
-    open_lane = rises.index(min(rises))
-    rises[2 - open_lane] = rises[1]
-    rises[1] = round(rises[open_lane] - 0.052, 3)
-    late_gaps = [round(rng.uniform(1.19, 1.26), 3) for _ in range(3)]
-    late_gaps[open_lane] = round(rng.uniform(1.64, 1.8), 3)
-    ports = dict(enumerate(portals))
-    ports[3] = (fourth[0], late_gaps)
-    gravel = [[round(rng.uniform(0.009, 0.022), 4) for _ in range(4)] for _ in LANES]
     return {
-        "version": 5,
-        "bends": [round(rng.uniform(-0.18, 0.18), 3) for _ in STOPS],
-        "gravel": gravel,
+        "version": 8,
+        "bends": [round(rng.uniform(-0.14, 0.14), 3) for _ in STOPS],
         "paths": paths,
-        "portals": ports,
-        "masses": masses,
-        "banks": banks,
+        "hazards": hazards,
+        "masses": [1.8] * 6,
+        "gravel": [
+            [round(rng.uniform(0.009, 0.019), 3) for _ in range(4)] for j in LANES
+        ],
+        "banks": [
+            0,
+            0,
+            0,
+            0,
+            0.038,
+        ],
     }
 
 
@@ -67,21 +51,16 @@ def describe(seed):
     plan = layout(seed)
     problems = []
     for i, (x, rises) in enumerate(plan["paths"]):
-        if abs(STOPS[i] - 5 - x) > 0.25:
-            problems.append("short approach")
-        if not any(
-            r <= 0.16 and (i not in plan["portals"] or plan["portals"][i][1][j] >= 1.6)
-            for j, r in enumerate(rises)
-        ):
-            problems.append("no gentle full-height route")
-    rises = plan["paths"][3][1]
-    gaps = plan["portals"][3][1]
-    if gaps[rises.index(min(rises))] >= 1.34:
-        problems.append("gentlest lane lacks a low opening on leg four")
+        clear = [
+            j
+            for j, h in enumerate(rises)
+            if h < 0.16 and j not in plan["hazards"].get(i, [])
+        ]
+        if not clear:
+            problems.append("no gentle clear lane")
     return {
-        "objects": 5,
-        "load_kg": round(sum(plan["masses"]), 3),
-        "max_bank": max(map(abs, plan["banks"])),
+        "objects": 6,
+        "max_bank": abs(plan["banks"][4]),
         "max_rise_m": max(max(r) for _, r in plan["paths"]),
         "layout": plan,
         "problems": problems,
@@ -94,8 +73,8 @@ def scene(seed):
     plan = layout(seed)
     xml = pack_xml(plan["masses"])
     world = xml.find("worldbody")
-    # The gap under the third crossing is real. Three narrow spans bridge it.
-    mid = plan["paths"][2][0]
+    # The gap under the fourth crossing is real. Only the hinged ladder spans it.
+    mid = plan["paths"][3][0]
     for k, (left, right) in enumerate([(-6, mid - 1.31), (mid + 1.31, 57)]):
         add(
             world,
@@ -109,14 +88,16 @@ def scene(seed):
     for i, (x, rises) in enumerate(plan["paths"]):
         for j, (y, h) in enumerate(zip(LANES, rises)):
             y += plan["bends"][i]
+            if i == 3:
+                continue
             for sign in [-1, 1]:
                 add(
                     world,
                     "geom",
                     name=f"stripe{i}_{j}_{sign}",
                     type="box",
-                    size=".025 .035 .095",
-                    pos=f"{x} {y + sign * 0.35} {h + 0.08}",
+                    size=".025 .035 .003",
+                    pos=f"{x} {y + sign * 0.35} {h + 0.001}",
                     rgba=".08 .78 .85 1",
                     contype="0",
                     conaffinity="0",
@@ -124,7 +105,7 @@ def scene(seed):
             for s in (-1, 1):
                 span = RUN if i != 4 else RUN + s * 0.23
                 angle = s * atan(h / span)
-                width = 0.37 if i == 2 else 0.579
+                width = 0.37 if i == 3 else 0.579
                 add(
                     world,
                     "geom",
@@ -176,49 +157,63 @@ def scene(seed):
         gate,
         "geom",
         name="rail",
-        type="capsule",
-        fromto="0 0 0 0 1.58 0",
-        size=".026",
+        type="box",
+        pos="0 .79 0",
+        size=".026 .79 .099",
         mass=".18",
         rgba=".89 .31 .09 1",
     )
-    for i, (x, heights) in plan["portals"].items():
-        for j, (y, h) in enumerate(zip(LANES, heights)):
-            y += plan["bends"][i]
-            name = f"flap{i}_{j}"
-            pivot = 2.12 + plan["paths"][i][1][j]
-            body = add(world, "body", name=name, pos=f"{x} {y} {pivot}")
-            add(
-                body,
-                "joint",
-                type="hinge",
-                axis="0 -1 0",
-                damping=".05",
-                stiffness=".12",
-            )
-            half = (2.12 - h) / 2
-            add(
-                body,
-                "geom",
-                name=name,
-                type="box",
-                size=f".022 .56 {half}",
-                pos=f"0 0 {-half}",
-                mass=".26",
-                rgba=".7 .36 .12 1",
-            )
-    for i, x in enumerate(STOPS):
-        add(
-            world,
-            "geom",
-            name=f"mat{i}",
-            type="box",
-            size=".42 .343 .035",
-            pos=f"{x - 0.36} -.80 .485",
-            rgba=".07 .39 .42 1",
-            priority="1",
-            solref=".012 1",
-        )
+    # Flat hazard paint belongs to the rock surface, not a free-standing post.
+    for i, lanes in plan["hazards"].items():
+        x, rises = plan["paths"][i]
+        for lane in lanes:
+            y = LANES[lane] + plan["bends"][i]
+            for j in (-1, 0, 1):
+                dx = -0.35 + 0.105 * j
+                h = rises[lane]
+                add(
+                    world,
+                    "geom",
+                    name=f"warning{i}_{lane}_{j}",
+                    type="box",
+                    pos=f"{x + dx} {y} {h * (1 + dx / RUN) + 0.002}",
+                    size=".021 .23 .001",
+                    euler=f"0 {-atan(h / RUN)} 0",
+                    rgba=".96 .44 .08 1",
+                    contype="0",
+                    conaffinity="0",
+                )
+    # One motorized receiving bed indexes the delivered cases down the hall.
+    bed = add(world, "body", name="conveyor", pos=f"{DOCK + 0.44} -.8 .485")
+    add(
+        bed,
+        "joint",
+        name="index",
+        type="slide",
+        axis="-1 0 0",
+        range="0 1.62",
+        damping="90",
+    )
+    add(
+        bed,
+        "geom",
+        name="mat0",
+        type="box",
+        size="1.24 .343 .035",
+        mass="3.2",
+        rgba=".07 .39 .42 1",
+        priority="1",
+        solref=".012 1",
+    )
+    add(
+        xml.find("actuator"),
+        "position",
+        joint="index",
+        kp="1300",
+        ctrlrange="0 1.6",
+        forcerange="-40 40",
+    )
+    for i, x in enumerate([DOCK]):
         panel = add(world, "body", name=f"terminal{i}", pos=f"{x + 0.11} .329 .78")
         add(
             panel,
@@ -239,4 +234,10 @@ def scene(seed):
             mass=".11",
             rgba=".03 .72 .68 1",
         )
+    from env.encounters import equipment
+
+    equipment(xml, plan)
+    from env.look import fixtures
+
+    fixtures(xml, seed)
     return xml

@@ -1,11 +1,11 @@
-"""Registered color and axial depth from a single G1 eye-camera draw."""
+"""Registered color and axial depth from a single onboard camera draw."""
 
 import numpy as np
 
 
-def capture(view):
-    camera = view.model.camera("eyes").id
-    rgb = view.eyes()
+def capture(view, name="eyes"):
+    camera = view.model.camera(name).id
+    rgb = view.eyes(camera=name)
     return {
         "rgb": rgb,
         "depth_m": view.depth(),

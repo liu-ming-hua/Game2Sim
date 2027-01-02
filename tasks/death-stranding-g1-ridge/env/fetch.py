@@ -1,60 +1,41 @@
-"""Fetch the public robot assets and a pinned velocity controller."""
+"""Get the published model files with pinned digests. Keep them out of git."""
 
 import hashlib
-import subprocess
-import sys
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
-from zipfile import ZipFile
 
+MANIFEST = json.loads(Path(__file__).with_name("models.json").read_text())
 ROOT = Path(__file__).resolve().parents[1] / "downloads"
-MODEL = ROOT / "g1.xml"
-WHEEL = ROOT / "mjlab-1.6.2-py3-none-any.whl"
-SHA256 = "90782574a093d928ec3716188957cfaa43bc222820207caeb9a831a5947c2bba"
-FOLDER = "mjlab/asset_zoo/robots/unitree_g1/xmls/"
 
 
-POLICY = ROOT / "policy.onnx"
-REV = "5f79b5520040d193b3e8471188cc8e54ccd64942"
-WEIGHTS = "2ee446c8d7fb718d9479db0f82fe5659d382158d347fdacd5ffc35831e1d642c"
-
-
-def fetch():
-    ROOT.mkdir(exist_ok=True)
-    if not WHEEL.exists():
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pip",
-                "download",
-                "--no-deps",
-                "--only-binary=:all:",
-                "-d",
-                str(ROOT),
-                "mjlab==1.6.2",
-            ],
-            check=True,
-        )
-    if hashlib.sha256(WHEEL.read_bytes()).hexdigest() != SHA256:
-        raise ValueError("Unexpected mjlab wheel digest")
-    with ZipFile(WHEEL) as archive:
-        for name in archive.namelist():
-            if name.startswith(FOLDER) and name.endswith((".xml", ".STL")):
-                dest = ROOT / name[len(FOLDER) :]
-                dest.parent.mkdir(exist_ok=True)
-                dest.write_bytes(archive.read(name))
-    if not POLICY.exists():
-        url = f"https://huggingface.co/kramp/unitree-g1-29dof-velocity-mjlab/resolve/{REV}/exported/policy.onnx"
-        with urlopen(url, timeout=60) as response:
-            data = response.read()
-        if hashlib.sha256(data).hexdigest() != WEIGHTS:
-            raise ValueError("Bad download")
-        POLICY.write_bytes(data)
-    if hashlib.sha256(POLICY.read_bytes()).hexdigest() != WEIGHTS:
-        raise ValueError("Unexpected controller digest")
-    print("G1 ready")
+def fetch(item):
+    dest, (src, digest) = item
+    path = ROOT / dest
+    if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+        return
+    for i in range(4):
+        try:
+            with urlopen(src, timeout=90) as response:
+                data = response.read()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(src)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            return
+        except OSError:
+            if i == 3:
+                raise
+            time.sleep(2**i)
 
 
 if __name__ == "__main__":
-    fetch()
+    with ThreadPoolExecutor(5) as pool:
+        list(pool.map(fetch, MANIFEST["files"].items()))
+    if MANIFEST["robot"] == "g2":
+        import zipfile
+
+        with zipfile.ZipFile(ROOT / "g2.zip") as z:
+            z.extractall(ROOT)
