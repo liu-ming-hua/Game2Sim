@@ -19,7 +19,7 @@ This review covers the G1, GR-1 and G2 folders. It combines development checks w
 
 ## 2 · Repeatability · yes on this host
 
-PR code 000e6ef, trial tables 44cb74a. The development clone used identical simulation code with a fresh Python 3.12 environment and a fresh asset fetch. The PR branch contains only the three task folders. We also tested the local merge with upstream 85b98c5 using its latest Skill. CPU replays in 32 shards per robot matched 192/192. compare_replay.py also matched all 192 event streams from the new gzip logs. Separate calls for seeds 2 and 9 matched another 24/24. On each robot the 16 additional layouts in results/extra.csv produced 16 wins, 16 interceptions and 16 rejected shortcuts. Disabling authorization also restored all 16 original shortcuts. These extra trials are separate from the 192 official ones.
+PR code 000e6ef, trial tables 44cb74a. The development clone used identical simulation code with a fresh Python 3.12 environment and a fresh asset fetch. The PR branch contains only the three task folders. The local merge with upstream 85b98c5 also reproduced all 192 rows with its latest Skill. In this CPU check 23 tests ran per carrier and two RTX-only tests were skipped per carrier. The prior RTX-enabled run on identical code exercised all 25. CPU replays in 32 shards per robot matched 192/192. compare_replay.py also matched all 192 event streams from the new gzip logs. Separate calls for seeds 2 and 9 matched another 24/24. On each robot the 16 additional layouts in results/extra.csv produced 16 wins, 16 interceptions and 16 rejected shortcuts. Disabling authorization also restored all 16 original shortcuts. These extra trials are separate from the 192 official ones.
 
 | Seed | First crest x in m | First left rise in m | Patrol clear lane | Ladder y in m |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ V8.1 reruns the existing scripts without new inference. In V8 two local text mod
 
 The first Qwen policy called dock after a failed crossing. The second checked termination. All its results tied at zero, so the shorter G2 fall illustrates the failure. DeepSeek scored 93.014 on G1. Its G2 run regressed from a completed V8 run to an unconfirmed transfer with zero credit. [DeepSeek G1 film](https://github.com/liu-ming-hua/Game2Sim/releases/download/ridge-v8.1/g1-deepseek-0.mp4) and [record](https://github.com/liu-ming-hua/Game2Sim/releases/download/ridge-v8.1/g1-deepseek-0.jsonl.gz). [Qwen G2 film](https://github.com/liu-ming-hua/Game2Sim/releases/download/ridge-v8.1/g2-qwen-0.mp4) and [record](https://github.com/liu-ming-hua/Game2Sim/releases/download/ridge-v8.1/g2-qwen-0.jsonl.gz). A follow-up DeepSeek generation returned no complete function. No independent visual navigation was demonstrated.
 
-## 6 · Resemblance · provisional for one round
+## 6 · Resemblance · not checked against footage
 
 A new reviewer saw fourteen unlabeled frames. It recognized Death Stranding from the tall cargo, rack and river crossing, but could not identify the order. The small 5 at the terminal did not resolve it. The reviewer called out the upright posture and rigid arms under load. [Comparison](../RULES.md) from memory and written guides, without a frame-by-frame game reference, gives 5 kept, 7 changed and 1 missing. That is 8.5/13 or 65.4% under the Skill convention, not measured visual similarity.
 
@@ -99,6 +99,6 @@ A new reviewer saw fourteen unlabeled frames. It recognized Death Stranding from
 
 Conservative count for the delivery round is 2/5 for level and 3/5 for pictures. The scope change is unconfirmed.
 
-## 7 · Human review · not checked
+## 7 · Human review · yes
 
-Minghua Liu reported a disconnected Fourier head and arms, incorrect G1 colors and insufficient finger motion. After the changes in [the body and grasp check](self-check/body.md), Minghua accepted the revised appearance. Confirmation of a full viewing of the submitted films and stills remains outstanding.
+Minghua Liu reported a disconnected Fourier head and arms, incorrect G1 colors and insufficient finger motion. After the changes in [the body and grasp check](self-check/body.md), Minghua accepted the revised appearance. On 2 January 2027 Minghua confirmed having finished the V8.1 films and stills and requested no further changes.
