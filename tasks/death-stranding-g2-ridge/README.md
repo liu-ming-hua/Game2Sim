@@ -72,8 +72,10 @@ python film.py encode "$D" --plan "$P"
 | Shortcut | `shortcut` | 0/16 | 0 | 83.82 | 0 | 0 |
 <!-- /results -->
 
-See [fresh layouts and authorization test](results/extra.csv), [mechanism probes](results/probes.csv) and [layout scan](results/layouts.csv). Formal seeds 0–15 overlap development. The separate validation set uses 11800–11815. No physical robot, learned controller or retail grading comparison was tested. Videos and logs are local pending publication.
+See [fresh layouts and authorization test](results/extra.csv), [mechanism probes](results/probes.csv) and [layout scan](results/layouts.csv). Formal seeds 0–15 overlap development. The separate validation set uses 11800–11815. No physical robot, learned controller or retail grading comparison was tested. See the [win](https://github.com/liu-ming-hua/Game2Sim/releases/download/ridge-v8.1/g2-win-0.mp4), [loss](https://github.com/liu-ming-hua/Game2Sim/releases/download/ridge-v8.1/g2-lose-0.mp4) and [recordings](https://github.com/liu-ming-hua/Game2Sim/releases/tag/ridge-v8.1).
+
+The automated plan checks pass. The [physical inventory and model runs](../death-stranding-g1-ridge/results/self-check.md) describe contact and material approximations, the zero-score policies, and how the simulation differs from the game.
 
 ## Work record
 
-[liu-ming-hua](https://github.com/liu-ming-hua) chose the robot task, provided compute and reviewed earlier iterations. Codex assisted with implementation, experiments and media checks. Human time was not logged.
+[liu-ming-hua](https://github.com/liu-ming-hua) chose the robot task, provided compute, reviewed earlier iterations and checked the revised robot appearance. Codex assisted with implementation, experiments and media checks. Human time was not logged.

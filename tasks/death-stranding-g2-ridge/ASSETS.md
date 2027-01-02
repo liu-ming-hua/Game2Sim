@@ -17,3 +17,22 @@
 | [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi, Rico Cilliers | Boulders and cliffs |
 | [Aerial Rocks 04](https://polyhaven.com/a/aerial_rocks_04) | Rob Tuytel | Moss on the banks |
 | [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) | Amal Kumar | Alpine ground |
+
+## Trial recordings
+
+The [V8.1 archive](https://github.com/liu-ming-hua/Game2Sim/releases/tag/ridge-v8.1) stores the rendered films and state logs independently of the downloaded robot assets. Task-authored data and presentation are Apache-2.0. Third-party models retain the terms above. Use the following from the task folder to fetch all 16 winning runs for this robot. The ZIP names give the inclusive seed bounds.
+
+```bash
+mkdir -p recordings/v8.1-rtx
+cd recordings/v8.1-rtx
+base=https://github.com/liu-ming-hua/Game2Sim/releases/download/ridge-v8.1/
+curl -fLO "${base}SHA256SUMS.txt"
+for range in 00-03 04-07 08-11 12-15; do
+    archive=g2-win-$range.zip
+    curl -fLO "$base$archive"
+    grep -F "  $archive" SHA256SUMS.txt | sha256sum -c - || exit 1
+    python -m zipfile -e "$archive" .
+done
+```
+
+Archive filenames carry a `g2-` prefix. To replay a downloaded log with the film tools, copy the desired file to the corresponding unprefixed name, for example `win-0.jsonl.gz`, in a clean recording directory.

@@ -2,7 +2,7 @@
 
 ## Reproduction
 
-The [64 formal rows](results/trials.csv) name commit `dc3ada4` and code `a5a1b9cf19`. A clean local clone of `679bfda` installed the Python 3.12 requirements, downloaded the model files and ran the idle plan. All 64 replays matched on this host. [Independent comparison](compare_replay.py) also matched every event in the recordings. This does not establish portability across hardware. The two camera tests use the Isaac Sim 4.5 worker. Other tests run on CPU.
+The [64 formal rows](results/trials.csv) name commit `000e6ef` and code `a5a1b9cf19`. A clean local clone with identical simulation code installed the Python 3.12 requirements, downloaded the model files and ran the idle plan. All 64 replays matched on this host. [Independent comparison](compare_replay.py) also matched every event in the recordings. We ran the table again on the PR branch. All 64 results and event traces matched the development version, including all 16 full win logs after decompression. This does not establish portability across hardware. The two camera tests use the Isaac Sim 4.5 worker. Other tests run on CPU.
 
 ## Generalization
 
